@@ -11,8 +11,8 @@ export default {
         paper: '#f4f7f5',
       },
       fontFamily: {
-        ar: ['Cairo', 'Tajawal', 'system-ui', 'sans-serif'],
-        en: ['Inter', 'system-ui', 'sans-serif'],
+        ar: ['Cairo', 'system-ui', 'sans-serif'],
+        en: ['Cairo', 'system-ui', 'sans-serif'],
       },
       boxShadow: { glow: '0 0 40px -10px rgba(52,211,153,.45)' },
     },

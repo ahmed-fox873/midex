@@ -31,7 +31,22 @@ function useJson<T>(path: string): State<T> & { retry: () => void } {
   return { ...state, retry: () => setAttempt((n) => n + 1) }
 }
 
+export type Summary = {
+  meta: { generated_at: string; method_version: string; grid_date: string; carbon_source: string; carbon_fetched_at: string }
+  default: {
+    iso: string; name_en: string; name_ar: string | null
+    solar_insolation: number | null; solar_daily: number | null; wind_50m: number | null
+    solar_score: number | null; wind_score: number | null
+    solar_cells: number; wind_cells: number
+    solar_confidence: 'low' | 'medium' | 'high' | null; wind_confidence: 'low' | 'medium' | 'high' | null
+    carbon_intensity: number | null; carbon_year: number | null
+  }
+  top: { solar: { iso: string; name_en: string; name_ar: string | null; score: number | null; insolation: number | null }[]
+         wind: { iso: string; name_en: string; name_ar: string | null; score: number | null; insolation: number | null }[] }
+}
+
 export const useCountries = () => useJson<Country[]>('/data/countries.json')
+export const useSummary = () => useJson<Summary>('/data/summary.json')
 export const useScores = () => useJson<ScoresFile>('/data/scores.json')
 export const useCarbon = () => useJson<CarbonFile>('/data/carbon.json')
 

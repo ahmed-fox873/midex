@@ -1,8 +1,17 @@
+import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n'
 
 export function ScoreBar({ score, label, tone = 'leaf', digits = 0 }: { score: number | null; label: string; tone?: 'leaf' | 'solar'; digits?: number }) {
   const { t } = useI18n()
-  const pct = score === null ? 0 : Math.max(0, Math.min(100, score))
+  const target = score === null ? 0 : Math.max(0, Math.min(100, score))
+  // the bar grows from zero once, so the number and the bar tell the same story
+  const [pct, setPct] = useState(0)
+  useEffect(() => {
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) { setPct(target); return }
+    const id = requestAnimationFrame(() => setPct(target))
+    return () => cancelAnimationFrame(id)
+  }, [target])
   const grad = tone === 'solar' ? 'linear-gradient(90deg,#fbbf24,#fcd34d)' : 'linear-gradient(90deg,#34d399,#2dd4bf)'
   return (
     <div>

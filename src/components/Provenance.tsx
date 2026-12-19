@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n'
+import { useCountUp } from './AnimatedNumber'
 
 // reported: published by the source as a statistic. reanalysis: gridded model output, not a site observation.
 // computed: derived here from published inputs. modelled: our own model, stated as such.
@@ -39,14 +40,15 @@ export function Metric({
 }) {
   const { t } = useI18n()
   const missing = value === null || value === undefined || Number.isNaN(value)
+  const { shown: animated, ref } = useCountUp(missing ? null : value)
   const shown = missing
     ? t('unavailable')
-    : new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
+    : new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(animated ?? value)
 
   return (
     <div className="card rise">
       <div className="muted text-xs font-medium">{label}</div>
-      <div className={`num mt-2 text-3xl font-bold ${missing ? 'text-white/35' : 'text-paper'}`}>
+      <div ref={ref as React.RefObject<HTMLDivElement>} className={`num mt-2 text-3xl font-bold ${missing ? 'text-white/35' : 'text-paper'}`}>
         {shown}
         {!missing && unit ? <span className="ms-1.5 text-sm font-medium text-white/55">{unit}</span> : null}
       </div>

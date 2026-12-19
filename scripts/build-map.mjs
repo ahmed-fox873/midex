@@ -69,6 +69,43 @@ writeFileSync(join(OUT, 'world.json'), JSON.stringify({
 }))
 console.log(`world.json: ${shapes.length} shapes, ${(JSON.stringify(shapes).length / 1024).toFixed(0)} KB`)
 
+// a compact summary so the home page does not download the whole carbon and map datasets
+const carbon = JSON.parse(readFileSync(join(OUT, 'carbon.json'), 'utf8'))
+const rank = (tech) => shapes
+  .filter((s) => s.rankable && (tech === 'solar' ? s.solar_cells : s.wind_cells) >= 16 && (tech === 'solar' ? s.solar : s.wind) !== null)
+  .sort((a, b) => {
+    const av = tech === 'solar' ? a.solar : a.wind
+    const bv = tech === 'solar' ? b.solar : b.wind
+    if (bv !== av) return bv - av
+    return (b.solar_insolation ?? 0) - (a.solar_insolation ?? 0)
+  })
+  .slice(0, 5)
+  .map((s) => ({ iso: s.iso, name_en: s.name_en, name_ar: s.name_ar, score: tech === 'solar' ? s.solar : s.wind, insolation: s.solar_insolation }))
+const def = 'EGY'
+const defaultShape = shapes.find((s) => s.iso === def)
+const defaultScore = scores.countries[def]
+writeFileSync(join(OUT, 'summary.json'), JSON.stringify({
+  meta: { generated_at: scores.meta.generated_at, method_version: scores.meta.method_version, grid_date: scores.meta.grid_date, carbon_source: carbon.meta.source, carbon_fetched_at: carbon.meta.fetched_at },
+  default: {
+    iso: def,
+    name_en: defaultShape?.name_en ?? 'Egypt',
+    name_ar: defaultShape?.name_ar ?? 'مصر',
+    solar_insolation: defaultScore?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
+    solar_daily: defaultScore?.solar?.best_raw_value ?? null,
+    wind_50m: defaultScore?.wind?.best_raw_value ?? null,
+    solar_score: defaultScore?.solar?.best_quartile_score ?? null,
+    wind_score: defaultScore?.wind?.best_quartile_score ?? null,
+    solar_cells: defaultScore?.solar?.cells ?? 0,
+    wind_cells: defaultScore?.wind?.cells ?? 0,
+    solar_confidence: defaultScore?.solar?.confidence ?? null,
+    wind_confidence: defaultScore?.wind?.confidence ?? null,
+    carbon_intensity: carbon.countries[def]?.intensity ?? null,
+    carbon_year: carbon.countries[def]?.latest_year ?? null,
+  },
+  top: { solar: rank('solar'), wind: rank('wind') },
+}))
+console.log('summary.json written')
+
 // coarse land grid for point queries: average the 1 degree solar cells into 2 degree bins,
 // and attach the nearest wind value from the cached 0.5 degree grid
 const solarBins = new Map()

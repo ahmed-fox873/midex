@@ -17,11 +17,11 @@ body {
   margin: 0;
   background: var(--forest-deep);
   color: var(--ink);
-  font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+  font-family: 'Cairo', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-html[dir='ltr'] body { font-family: 'Inter', system-ui, sans-serif; }
+html[dir='ltr'] body { font-family: 'Cairo', system-ui, sans-serif; }
 
 ::selection { background: rgba(52, 211, 153, .3); }
 
@@ -84,7 +84,36 @@ html[dir='ltr'] body { font-family: 'Inter', system-ui, sans-serif; }
 .rise { animation: rise .7s cubic-bezier(.22,1,.36,1) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
+.motes { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.motes span {
+  position: absolute; bottom: -10vh; border-radius: 50%;
+  background: radial-gradient(circle, rgba(110,231,183,.55), rgba(110,231,183,0) 70%);
+  animation-name: rise-mote; animation-timing-function: linear; animation-iteration-count: infinite;
+  opacity: 0;
+}
+@keyframes rise-mote {
+  0% { transform: translate3d(0, 0, 0) scale(.7); opacity: 0; }
+  12% { opacity: .55; }
+  80% { opacity: .25; }
+  100% { transform: translate3d(14px, -110vh, 0) scale(1.1); opacity: 0; }
+}
+
+/* hero scene */
+.hero-scene .rotor { animation: spin 14s linear infinite; }
+.hero-scene .sun-halo { animation: breathe-glow 7s ease-in-out infinite; transform-origin: 232px 86px; }
+.hero-scene .sun-ring { animation: sun-pulse 7s ease-in-out infinite; transform-origin: 232px 86px; }
+.hero-scene .wind { stroke-dasharray: 26 18; animation: wind-flow 6s linear infinite; }
+.hero-scene .w2 { animation-duration: 7.5s; animation-delay: -2s; }
+.hero-scene .w3 { animation-duration: 9s; animation-delay: -4s; }
+
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes breathe-glow { 0%,100% { opacity: .55; transform: scale(1); } 50% { opacity: .9; transform: scale(1.06); } }
+@keyframes sun-pulse { 0%,100% { opacity: .25; transform: scale(1); } 50% { opacity: .55; transform: scale(1.12); } }
+@keyframes wind-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -88; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .hero-scene .rotor, .hero-scene .sun-halo, .hero-scene .sun-ring, .hero-scene .wind { animation: none !important; }
+  .motes { display: none; }
   .aurora span, .contours, .rise { animation: none !important; }
   .card:hover { transform: none; }
   * { scroll-behavior: auto !important; }
