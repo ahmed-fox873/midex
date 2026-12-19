@@ -134,7 +134,13 @@ async function buildGrid(countries, polygons) {
   for (const { bbox } of wanted.values()) {
     const x0 = Math.floor(bbox.minLon / 10) * 10, x1 = Math.floor(bbox.maxLon / 10) * 10
     const y0 = Math.floor(bbox.minLat / 10) * 10, y1 = Math.floor(bbox.maxLat / 10) * 10
-    for (let x = x0; x <= x1; x += 10) for (let y = y0; y <= y1; y += 10) tiles.add(`${x},${y}`)
+    for (let x = x0; x <= x1; x += 10) {
+      if (x < -180 || x > 170) continue          // a bbox that crosses the antimeridian cannot be requested as one box
+      for (let y = y0; y <= y1; y += 10) {
+        if (y < -90 || y > 80) continue
+        tiles.add(`${x},${y}`)
+      }
+    }
   }
   console.log(`grid: ${tiles.size} tiles, ${tiles.size * 2} NASA requests`)
 
@@ -307,6 +313,19 @@ console.log(`carbon: ${Object.keys(carbon).length} countries`)
 
 if (!args['skip-grid']) {
   const scores = await buildGrid(countries, polygons)
+  // accumulate across batch runs: a country already computed at the same method version and grid date
+  // is kept, so the global grid can be built in several sessions without losing earlier work
+  const scoresFile = join(OUT, 'scores.json')
+  if (existsSync(scoresFile)) {
+    const prev = JSON.parse(readFileSync(scoresFile, 'utf8'))
+    const same = prev.meta?.method_version === METHOD_VERSION && prev.meta?.grid_date === GRID_DATE
+    if (same) {
+      for (const [iso, v] of Object.entries(prev.countries ?? {})) {
+        if (!scores[iso]) scores[iso] = v
+      }
+      console.log(`merged with previous run: ${Object.keys(scores).length} countries total`)
+    }
+  }
   writeFileSync(join(OUT, 'scores.json'), JSON.stringify({
     meta: {
       method_version: METHOD_VERSION,
