@@ -184,7 +184,7 @@ export function Methodology() {
                   <td className="rounded-s-xl px-3 py-3 align-top">
                     <a href={s.url} target="_blank" rel="noreferrer noopener" className="font-semibold text-leaf-300 hover:underline">{s.name}</a>
                     <div className="mt-1 text-[11px] text-white/40">
-                      {s.status === 'live' ? (lang === 'ar' ? 'مستخدم الآن' : 'in use now') : (lang === 'ar' ? 'إثراء مخطط' : 'planned enrichment')}
+                      {s.status === 'live' ? (lang === 'ar' ? 'مستخدم في هذا البناء' : 'used in this build') : (lang === 'ar' ? 'إثراء مخطط' : 'planned enrichment')}
                     </div>
                   </td>
                   <td className="px-3 py-3 align-top text-white/75">{lang === 'ar' ? s.what_ar : s.what_en}</td>

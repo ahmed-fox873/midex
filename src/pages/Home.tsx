@@ -30,7 +30,12 @@ function TopCountries() {
   return (
     <section className="shell mt-14">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-2xl font-bold">{lang === 'ar' ? 'أقوى الموارد اليوم' : 'Strongest resources today'}</h2>
+        <div>
+          <h2 className="text-2xl font-bold">{lang === 'ar' ? 'أقوى موارد الشمس والرياح' : 'Strongest solar and wind resources'}</h2>
+          <p className="muted mt-1 text-xs">
+            {lang === 'ar' ? 'مناخ ٢٠٠١–٢٠٢٥ من NASA POWER، وليس قراءة حالية.' : 'NASA POWER climatology 2001–2025, not a live reading.'}
+          </p>
+        </div>
         <Link to="/map" className="btn-ghost text-xs">{lang === 'ar' ? 'الخريطة الكاملة' : 'Full map'}</Link>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
