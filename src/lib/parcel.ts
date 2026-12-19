@@ -72,7 +72,7 @@ export function parcelReason(
   out.push(ar ? `الاتصال: ${line}، ${road}، ${city}.` : `Connection: ${line}, ${road}, and ${city}.`)
 
   // 4. what the screens left out around it, and the size and score that came out
-  const screens = opts.screens.filter(Boolean)
+  const screens = opts.screens.filter((k) => SCREEN_KEYS.some((known) => k.toLowerCase().includes(known)))
   const screenText = ar
     ? `مرّت القطعة من الفلاتر التي تستبعد ${screens.length ? screens.map((s) => screenLabel(s, true)).join('، ') : 'الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪'}`
     : `The parcel passed the screens that exclude ${screens.length ? screens.map((s) => screenLabel(s, false)).join(', ') : 'water, built-up land, farmland, protected areas and slopes over 5%'}`
@@ -85,8 +85,11 @@ export function parcelReason(
 }
 
 /** The constraint strings the pipeline writes are machine names; these are the words a reader gets. */
+const SCREEN_KEYS = ['land', 'slope', 'water', 'urban', 'farm', 'protected', 'other']
+
 function screenLabel(key: string, ar: boolean): string {
   const k = key.toLowerCase()
+  if (k.includes('other')) return ar ? 'مواقع أخرى مستبعدة' : 'other excluded land'
   if (k.includes('slope')) return ar ? 'المنحدرات فوق ٥٪' : 'slopes over 5%'
   if (k.includes('water')) return ar ? 'الماء' : 'water'
   if (k.includes('urban')) return ar ? 'العمران' : 'built-up land'

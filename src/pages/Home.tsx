@@ -100,7 +100,7 @@ export function Home() {
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#38bdf8' }} />
             </div>
             <p className="num mt-2 text-2xl font-bold text-sky-300">{world.data ? formatNumber(techCount.hydro, 0, lang) : '—'}</p>
-            <p className="muted mt-1 text-[11px]">{ar ? 'دولة المائية فيها أكبر حصة من كهربائها' : 'countries where hydro is the largest share'}</p>
+            <p className="muted mt-1 text-[11px]">{ar ? 'دولة المائية فيها ٢٠٪ أو أكثر من الكهرباء' : 'countries where hydro is 20% or more of electricity'}</p>
             {hydroLeader ? (
               <p className="mt-2 text-[11px] text-white/70">
                 {ar ? 'الأعلى: ' : 'highest: '}{hydroLeader.name} · {formatNumber(hydroLeader.share, 0, lang)}%
