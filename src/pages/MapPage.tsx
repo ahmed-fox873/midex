@@ -165,7 +165,8 @@ export function MapPage() {
     }
     const ramp = mode === 'hydro' ? HYDRO : SUITABILITY
     return (
-      <div className="flex items-center gap-2 text-xs">
+      // direction is pinned left to right so the red end and the word "least" always sit on the same side
+      <div className="flex items-center gap-2 text-xs" dir="ltr">
         <span className="text-white/45">{ar ? 'أقل' : 'least'}</span>
         <span className="h-2 w-32 rounded-full" style={{ background: `linear-gradient(90deg, ${ramp.join(',')})` }} />
         <span className="text-white/45">{ar ? 'أفضل' : 'best'}</span>
