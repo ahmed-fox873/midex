@@ -5,8 +5,18 @@ would cost, what they save in carbon and money, and lets people register interes
 
 ## Status
 
-Data layer proven against live sources (19 Dec 2026). Suitability model and database schema written.
-Application scaffold next.
+Data layer proven against live sources (19 Dec 2026). The site is built and running locally: home, country
+pages with computed LCOE, the resource map, the method and sources page, and the participation page. Nothing
+is deployed and the database is not connected yet, so participation is inert until Supabase credentials are
+supplied.
+
+What is real today: 168 countries scored from the NASA POWER grid, 200 countries with Ember carbon data, 217
+countries in the reference list, capacity factors from the published Vestas V112-3.0 MW curve, and LCOE
+computed from IRENA 2025 installed costs with the formula checked against IRENA's own published LCOE.
+
+What is not: no deployment, no Supabase project, no payments (phase one moves no money), no land-use or grid
+exclusions in the resource screen, and the Global Solar Atlas and Global Wind Atlas layers are not integrated
+(see docs/01 for why).
 
 - `docs/01-data-integration-brief.md`: every source, endpoint, parameter, response shape, limit and coverage
   caveat, with real example values.
@@ -14,6 +24,10 @@ Application scaffold next.
   aggregation, and what it deliberately does not claim.
 - `supabase/migrations/0001_init.sql`: Postgres schema with row level security.
 - `scripts/probe-sources.mjs`: re-runs the whole proof.
+- `scripts/precompute.mjs`: builds every static data file, and rebuilds the map assets last so they cannot go stale.
+- `scripts/build-map.mjs`: projected country paths and the coarse point grid for the map.
+- `scripts/verify-model.mjs`: land-area and antimeridian checks, and the land-average capacity factor check.
+- `.env.example`: the two Supabase values. `supabase/migrations/0001_init.sql` is the schema and RLS.
 - `data/samples/`: real trimmed responses from the proof run.
 
 ## Stack

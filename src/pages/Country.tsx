@@ -150,7 +150,7 @@ export function CountryPage() {
             <h2 className="text-xl font-semibold">{t('participate')}</h2>
             <p className="muted mt-1 max-w-xl text-sm">{t('participate_body')}</p>
           </div>
-          <button className="btn-ghost" disabled aria-disabled="true">{t('participate_soon')}</button>
+          <Link to="/participate" className="btn">{t('participate')}</Link>
         </div>
       </section>
 
