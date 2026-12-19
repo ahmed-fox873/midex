@@ -27,6 +27,7 @@ export type PlannerPlace = {
   carbonYear: number | null
   cells: number
   point?: { lat: number; lon: number } | null
+  note?: string | null
 }
 
 export function PlantPlanner({ place }: { place: PlannerPlace }) {
@@ -75,6 +76,7 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
               {place.name}
               {place.point ? ` · ${formatNumber(place.point.lat, 2, lang)}, ${formatNumber(place.point.lon, 2, lang)}` : ''}
             </p>
+            {place.note ? <p className="mt-1 text-[11px] leading-relaxed text-amber-200/70">{place.note}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {SIZES.map((mw) => (

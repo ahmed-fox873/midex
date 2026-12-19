@@ -5,6 +5,9 @@ type State<T> = { data: T | null; error: string | null; loading: boolean }
 
 const cache = new Map<string, unknown>()
 
+/** One shared init object: a fresh object each render would re-trigger the loading effect forever. */
+const REVALIDATE: RequestInit = { cache: 'no-cache' }
+
 async function loadJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (cache.has(path)) return cache.get(path) as T
   const res = await fetch(path, { ...init, headers: { accept: 'application/json', ...(init?.headers ?? {}) } })
@@ -26,7 +29,7 @@ function useJson<T>(path: string, init?: RequestInit): State<T> & { retry: () =>
       .then((d) => { if (alive) setState({ data: d, error: null, loading: false }) })
       .catch((e: Error) => { if (alive) setState({ data: null, error: e.message, loading: false }) })
     return () => { alive = false }
-  }, [path, attempt, init])
+  }, [path, attempt])
 
   return { ...state, retry: () => setAttempt((n) => n + 1) }
 }
@@ -47,10 +50,10 @@ export type Summary = {
 
 export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
 
-export const useCountries = () => useJson<Country[]>(asset('data/countries.json'), { cache: 'no-cache' })
-export const useSummary = () => useJson<Summary>(asset('data/summary.json'), { cache: 'no-cache' })
-export const useScores = () => useJson<ScoresFile>(asset('data/scores.json'), { cache: 'no-cache' })
-export const useCarbon = () => useJson<CarbonFile>(asset('data/carbon.json'), { cache: 'no-cache' })
+export const useCountries = () => useJson<Country[]>(asset('data/countries.json'), REVALIDATE)
+export const useSummary = () => useJson<Summary>(asset('data/summary.json'), REVALIDATE)
+export const useScores = () => useJson<ScoresFile>(asset('data/scores.json'), REVALIDATE)
+export const useCarbon = () => useJson<CarbonFile>(asset('data/carbon.json'), REVALIDATE)
 
 // Numbers stay in Latin digits in both languages: a scientific figure is read, compared and copied,
 // and Arabic-Indic digits break tabular alignment and copy-paste.
@@ -66,4 +69,35 @@ export function formatDate(iso: string, lang: 'ar' | 'en'): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' }).format(d)
+}
+
+export type Region = {
+  id: string
+  name: string
+  name_local: string | null
+  type: string | null
+  area_sqkm: number | null
+  basis: 'inside' | 'nearest'
+  offset_km: number | null
+  solar_cells: number
+  wind_cells: number
+  solar_cf: number | null
+  solar_insolation: number | null
+  solar_score: number | null
+  wind_cf: number | null
+  wind_score: number | null
+  best: 'solar' | 'wind' | null
+}
+
+export type RegionFile = {
+  meta: { generated_at: string; method_version: string; boundaries: string; grid: string }
+  iso3: string
+  country_solar_cf: number | null
+  country_wind_cf: number | null
+  regions: Region[]
+}
+
+/** Areas inside a country. Loaded only when a country page opens, so the home page stays light. */
+export function useRegions(iso3: string) {
+  return useJson<RegionFile>(asset(`data/regions/${iso3}.json`), REVALIDATE)
 }

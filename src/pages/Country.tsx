@@ -1,6 +1,7 @@
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { formatDate, useCarbon, useCountries, useScores } from '../lib/data'
+import { formatDate, formatNumber, useCarbon, useCountries, useRegions, useScores, type Region } from '../lib/data'
 import { PlantPlanner } from '../components/PlantPlanner'
 import { CountrySearch } from '../components/CountrySearch'
 import { Skeleton } from '../components/Skeleton'
@@ -14,11 +15,50 @@ export function CountryPage() {
   const countries = useCountries()
   const scores = useScores()
   const carbon = useCarbon()
+  const regionsFile = useRegions(iso)
+
+  const [picked, setPicked] = useState<Region | null>(null)
+  const [q, setQ] = useState('')
 
   const country = countries.data?.find((c) => c.iso3 === iso)
   const score = scores.data?.countries[iso]
   const car = carbon.data?.countries[iso]
   const name = ar ? (country?.name_ar ?? country?.name_en ?? iso) : (country?.name_en ?? iso)
+
+  const regions = regionsFile.data?.regions ?? []
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    const list = needle ? regions.filter((r) => r.name.toLowerCase().includes(needle)) : regions
+    return [...list].sort((a, b) => (b.solar_score ?? -1) - (a.solar_score ?? -1))
+  }, [regions, q])
+
+  const place = picked
+    ? {
+        iso3: iso,
+        name: `${picked.name} · ${name}`,
+        solarCf: picked.solar_cf,
+        insolationKwhM2Year: picked.solar_insolation,
+        gridIntensity: car?.intensity ?? null,
+        carbonYear: car?.latest_year ?? null,
+        cells: picked.solar_cells,
+        note: picked.basis === 'nearest'
+          ? (ar
+              ? `هذه المنطقة أصغر من خلية NASA POWER، فالرقم مأخوذ من أقرب خلية على بعد ${picked.offset_km} كم خارج حدودها، وليس من داخلها.`
+              : `This area is smaller than one NASA POWER cell, so the number comes from the nearest cell, ${picked.offset_km} km outside its boundary, not from inside it.`)
+          : (ar
+              ? `محسوب من ${picked.solar_cells} خلية NASA POWER مركزها داخل حدود المنطقة.`
+              : `Computed from the ${picked.solar_cells} NASA POWER cells whose centres fall inside the boundary.`),
+      }
+    : {
+        iso3: iso,
+        name,
+        solarCf: score?.solar?.cf_top_quartile ?? null,
+        insolationKwhM2Year: score?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
+        gridIntensity: car?.intensity ?? null,
+        carbonYear: car?.latest_year ?? null,
+        cells: score?.solar?.cells ?? 0,
+        note: ar ? 'رقم الدولة كلها. اختر منطقة بالأسفل لترى أرقامها هي.' : 'The whole country. Pick an area below to see that area\u2019s own numbers.',
+      }
 
   return (
     <div className="shell py-8">
@@ -31,26 +71,77 @@ export function CountryPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <SourceChip source="NASA POWER" period="2001–2025" kind="reanalysis" href="https://power.larc.nasa.gov/" />
+          <SourceChip source="Natural Earth" period="admin-1" kind="reported" href="https://www.naturalearthdata.com/" />
           {car ? <SourceChip source="Ember" period={String(car.latest_year)} kind="reported" href="https://ember-energy.org/data/yearly-electricity-data/" /> : null}
         </div>
       </header>
 
-      <div className="mt-6">
-        {scores.loading ? (
-          <Skeleton className="h-72" />
-        ) : (
-          <PlantPlanner
-            place={{
-              iso3: iso,
-              name,
-              solarCf: score?.solar?.cf_top_quartile ?? null,
-              insolationKwhM2Year: score?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
-              gridIntensity: car?.intensity ?? null,
-              carbonYear: car?.latest_year ?? null,
-              cells: score?.solar?.cells ?? 0,
-            }}
-          />
-        )}
+      <div className="mt-6 grid gap-4 lg:grid-cols-[340px_1fr]">
+        <aside className="space-y-3">
+          <div className="card">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold">{ar ? 'مناطق الدولة' : 'Areas of the country'}</h2>
+              <span className="text-[11px] text-white/40">{regions.length || '—'}</span>
+            </div>
+            <p className="muted mt-1 text-[11px] leading-relaxed">
+              {ar
+                ? 'اختر منطقة لترى تكلفة المحطة فيها وطاقتها ووقودها المُستبدَل وانبعاثاتها. الأرقام محسوبة من خلايا NASA POWER بدرجة واحدة، أي نحو ١١٠ كم للخلية، فهي متوسط إقليمي وليست قطعة أرض بعينها.'
+                : 'Pick an area to see its plant cost, output, displaced fuel and avoided emissions. Numbers are computed from NASA POWER\u2019s one-degree cells, about 110 km each, so they are a regional average, not one plot.'}
+            </p>
+            <label className="sr-only" htmlFor="region-search">{ar ? 'ابحث عن منطقة' : 'Search an area'}</label>
+            <input
+              id="region-search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={ar ? 'ابحث عن منطقة' : 'Search an area'}
+              className="mt-3 w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-sm outline-none placeholder:text-white/30 focus:border-leaf-400/60"
+            />
+            <ul className="mt-2 max-h-[420px] space-y-1 overflow-y-auto pe-1">
+              <li>
+                <button
+                  onClick={() => setPicked(null)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs ${picked === null ? 'bg-white/10' : 'hover:bg-white/5'}`}
+                >
+                  <span>{ar ? 'الدولة كلها' : 'The whole country'}</span>
+                  <span className="num text-white/50">{score?.solar?.best_quartile_score ?? '—'}</span>
+                </button>
+              </li>
+              {regionsFile.loading ? (
+                <li className="px-2 py-3"><Skeleton className="h-6" /></li>
+              ) : shown.length ? (
+                shown.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      onClick={() => setPicked(r)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs ${picked?.id === r.id ? 'bg-white/10' : 'hover:bg-white/5'}`}
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{r.name}</span>
+                        {r.basis === 'nearest' ? <span className="text-[10px] text-amber-200/60">*</span> : null}
+                      </span>
+                      <span className="num shrink-0 text-white/50">
+                        {r.solar_score === null ? t('unavailable') : formatNumber(r.solar_score, 0, lang)}
+                      </span>
+                    </button>
+                  </li>
+                ))
+              ) : (
+                <li className="muted px-2 py-3 text-xs">{ar ? 'لا توجد منطقة بهذا الاسم' : 'No area matches that name'}</li>
+              )}
+            </ul>
+            {regions.some((r) => r.basis === 'nearest') ? (
+              <p className="muted mt-2 text-[10px] leading-relaxed text-amber-200/50">
+                {ar
+                  ? '* منطقة أصغر من خلية واحدة: الرقم من أقرب خلية خارج حدودها، ومكتوب بجانبه بُعدها.'
+                  : '* an area smaller than one cell: the number comes from the nearest cell outside its boundary, and the distance is stated.'}
+              </p>
+            ) : null}
+          </div>
+        </aside>
+
+        <div>
+          {scores.loading ? <Skeleton className="h-72" /> : <PlantPlanner place={place} />}
+        </div>
       </div>
 
       <section className="mt-8 grid gap-4 md:grid-cols-2">
@@ -71,9 +162,13 @@ export function CountryPage() {
 
       <p className="muted mt-6 text-xs leading-relaxed">
         {ar
-          ? 'هذه الأرقام لمكان نموذجي داخل الدولة، محسوبة من شبكة NASA POWER بدرجة واحدة، وليست دراسة جدوى لموقع بعينه. المورد يُقاس على أفضل ٢٥٪ من مساحة الأرض، والتكلفة من مدخلات IRENA المعلنة، والانبعاثات من كثافة كربون شبكة الدولة.'
-          : 'These figures describe a representative place in the country, computed from NASA POWER\u2019s one-degree grid, and are not a feasibility study for one exact site. The resource is measured over the best 25% of the land, cost comes from IRENA\u2019s published inputs, and emissions from the country\u2019s grid carbon intensity.'}
+          ? 'المناطق هي التقسيم الإداري الأول من Natural Earth. المورد يُحسب من خلايا NASA POWER التي يقع مركزها داخل حدود المنطقة، ويُقاس على أفضل ٢٥٪ من مساحتها. التكلفة من مدخلات IRENA، والانبعاثات من كثافة كربون شبكة الدولة. هذه ليست دراسة جدوى لموقع بعينه، ولا تشمل الشبكة أو الطرق أو الأرض أو التصاريح.'
+          : 'Areas are the first-level administrative divisions from Natural Earth. The resource is computed from the NASA POWER cells whose centres fall inside the boundary, over the best 25% of the area. Cost comes from IRENA inputs, emissions from the country\u2019s grid carbon intensity. This is not a feasibility study for one exact site, and it does not include the grid, roads, land or permits.'}
       </p>
+
+      {regionsFile.data ? (
+        <p className="muted mt-2 text-[11px]">{regionsFile.data.meta.boundaries} · {regionsFile.data.meta.grid}</p>
+      ) : null}
 
       {carbon.data && (
         <p className="muted mt-4 text-xs">{t('last_updated')}: {formatDate(carbon.data.meta.fetched_at, lang)}</p>

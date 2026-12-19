@@ -8,6 +8,7 @@
 // Tiles are cached in .cache/ so a rerun costs nothing.
 
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { solarScoreFromGhi, windScore, capacityFactor, solarCf } from './lib/model.mjs'
 import { dirname, join } from 'node:path'
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname), '..')
@@ -158,45 +159,7 @@ function nasaRegional(param, b) {
   return `https://power.larc.nasa.gov/api/temporal/climatology/regional?${q}`
 }
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-
-// Solar score is a resource score: annual insolation in kWh/m2/year mapped 1200 to 2400 onto 0 to 100.
-// No performance ratio is folded in, so the score measures the resource and not a PV assumption.
-// (The 0.80 performance ratio is used only when a capacity factor is needed, and is labelled there.)
-const solarScoreFromGhi = (kwhPerM2Day) => {
-  const annual = kwhPerM2Day * 365.25
-  return clamp((annual - 1200) / (2400 - 1200) * 100, 0, 100)
-}
-const windScore = (ms) => clamp((ms - 4.0) / (9.0 - 4.0) * 100, 0, 100)
-
-// Wind machine, identical to src/lib/wind.ts and to the scientific report: Vestas V112-3.0 MW,
-// 84 m hub, one-seventh power law shear, Rayleigh distribution. Global land average reproduces the
-// report's 0.251, which is the check that the two implementations agree.
-const TURBINE = { ratedMW: 3.0, hubM: 94, cutInMs: 3.0, ratedMs: 11.0, cutOutMs: 25.0, shear: 0.143 }
-// published Vestas V112-3.0 MW curve (Open Energy Platform turbine library, ODbL 1.0), linear interpolation
-const POWER_CURVE = [[3.0,23],[3.5,68],[4.0,130],[4.5,206],[5.0,301],[5.5,418],[6.0,557],[6.5,720],[7.0,912],[7.5,1130],[8.0,1377],[8.5,1654],[9.0,1954],[9.5,2272],[10.0,2572],[10.5,2808],[11.0,3000]]
-function powerKW(v) {
-  const { cutInMs, cutOutMs } = TURBINE
-  if (v < cutInMs || v >= cutOutMs) return 0
-  const last = POWER_CURVE[POWER_CURVE.length - 1]
-  if (v >= last[0]) return last[1]
-  for (let i = 1; i < POWER_CURVE.length; i++) {
-    const [v1, p1] = POWER_CURVE[i]
-    if (v <= v1) {
-      const [v0, p0] = POWER_CURVE[i - 1]
-      return p0 + ((p1 - p0) * (v - v0)) / (v1 - v0)
-    }
-  }
-  return 0
-}
-const rayleigh = (v, mean) => (mean <= 0 ? 0 : (Math.PI / 2) * (v / (mean * mean)) * Math.exp((-Math.PI / 4) * (v / mean) ** 2))
-function capacityFactor(mean50, hubM = TURBINE.hubM) {
-  const hub = mean50 * (hubM / 50) ** TURBINE.shear
-  let n = 0, d = 0
-  for (let v = 0; v <= 40; v += 0.1) { const f = rayleigh(v, hub); n += powerKW(v) * f; d += TURBINE.ratedMW * 1000 * f }
-  return d === 0 ? 0 : n / d
-}
-
+// the scoring anchors, the turbine and the capacity factors live in scripts/lib/model.mjs
 async function buildGrid(countries, polygons, glaciers = []) {
   const wanted = new Map()
   for (const c of countries) {
@@ -318,7 +281,7 @@ async function buildGrid(countries, polygons, glaciers = []) {
   const scores = {}
   for (const iso3 of new Set([...solarBy.keys(), ...windBy.keys()])) {
     scores[iso3] = {
-      solar: aggregate(solarBy.get(iso3), solarScoreFromGhi, (kwhPerM2Day) => (kwhPerM2Day * 365.25 * 0.80) / 8760),
+      solar: aggregate(solarBy.get(iso3), solarScoreFromGhi, solarCf),
       wind: aggregate(windBy.get(iso3), windScore, capacityFactor),
     }
   }
