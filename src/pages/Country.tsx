@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { formatDate, formatNumber, useCarbon, useCountries, useRegions, useScores, type Region } from '../lib/data'
 import { PlantPlanner } from '../components/PlantPlanner'
+import { SiteFinder } from '../components/SiteFinder'
 import { CountrySearch } from '../components/CountrySearch'
 import { Skeleton } from '../components/Skeleton'
 import { SourceChip } from '../components/Provenance'
@@ -143,6 +144,8 @@ export function CountryPage() {
           {scores.loading ? <Skeleton className="h-72" /> : <PlantPlanner place={place} />}
         </div>
       </div>
+
+      <SiteFinder iso3={iso} gridIntensity={car?.intensity ?? null} />
 
       <section className="mt-8 grid gap-4 md:grid-cols-2">
         <div className="card">
