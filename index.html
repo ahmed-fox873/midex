@@ -21,7 +21,20 @@
     <meta name="theme-color" content="#04170f" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What a phone shows before the JavaScript bundle arrives: the app replaces this on mount.
+         Without it the first paint is an empty page, which on a slow connection looks like a dead site. -->
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#04170f;color:#cdeadf;font-family:system-ui,sans-serif;text-align:center;padding:24px">
+        <div style="font-size:18px;font-weight:700;color:#7ef0c0">ميدكس للطاقة المتجددة</div>
+        <div style="font-size:13px;color:#8fb3a6">جارٍ تحميل البيانات… · Loading data…</div>
+      </div>
+    </div>
+    <noscript>
+      <div style="background:#04170f;color:#cdeadf;font-family:system-ui,sans-serif;padding:24px;text-align:center;line-height:1.7">
+        هذا الموقع يحتاج تشغيل JavaScript في المتصفح.<br />
+        This site needs JavaScript enabled in the browser.
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
