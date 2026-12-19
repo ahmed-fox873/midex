@@ -93,6 +93,7 @@ writeFileSync(join(OUT, 'summary.json'), JSON.stringify({
     solar_insolation: defaultScore?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
     solar_daily: defaultScore?.solar?.top_quartile_raw_value ?? null,
     wind_50m: defaultScore?.wind?.top_quartile_raw_value ?? null,
+    solar_cf: defaultScore?.solar?.cf_top_quartile ?? null,
     solar_score: defaultScore?.solar?.best_quartile_score ?? null,
     wind_score: defaultScore?.wind?.best_quartile_score ?? null,
     solar_cells: defaultScore?.solar?.cells ?? 0,

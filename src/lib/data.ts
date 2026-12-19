@@ -35,7 +35,7 @@ export type Summary = {
   meta: { generated_at: string; method_version: string; grid_date: string; carbon_source: string; carbon_fetched_at: string }
   default: {
     iso: string; name_en: string; name_ar: string | null
-    solar_insolation: number | null; solar_daily: number | null; wind_50m: number | null
+    solar_insolation: number | null; solar_daily: number | null; wind_50m: number | null; solar_cf?: number | null
     solar_score: number | null; wind_score: number | null
     solar_cells: number; wind_cells: number
     solar_confidence: 'low' | 'medium' | 'high' | null; wind_confidence: 'low' | 'medium' | 'high' | null

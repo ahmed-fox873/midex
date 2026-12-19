@@ -298,9 +298,6 @@ export function MapPage() {
                   : 'Wind capacity factor is computed at a stated 94 m hub height; that is an assumption, not a measurement.'}
               </p>
             ) : null}
-            <Link to="/methodology" className="mt-2 inline-block text-[11px] text-leaf-300 hover:underline">
-              {t('screening_title')}
-            </Link>
           </div>
         </div>
       </div>

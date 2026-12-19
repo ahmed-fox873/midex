@@ -135,7 +135,6 @@ export function Participate() {
               ? 'قاعدة البيانات والحسابات لم تُوصَل بعد في هذا البناء، لذلك التسجيل مغلق. الصفحة جاهزة وتعمل فور توصيل قاعدة البيانات، والمخطط الأمني مكتوب بالفعل: كل تعهد مقروء لصاحبه فقط، والإجماليات تُعرض كمجموع بلا أسماء.'
               : 'The database and accounts are not connected in this build yet, so registration is closed. The page is ready and switches on when the database is connected, and the security model is already written: a pledge is readable only by its owner, and totals are shown as sums with no names.'}
           </p>
-          <Link to="/methodology" className="mt-3 inline-block text-xs text-leaf-300 hover:underline">{t('nav_method')}</Link>
         </div>
       ) : !email ? (
         <div className="mt-6 card">

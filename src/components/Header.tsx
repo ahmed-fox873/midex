@@ -5,8 +5,6 @@ const nav = [
   { to: '/', key: 'nav_home' as const },
   { to: '/map', key: 'nav_map' as const },
   { to: '/participate', key: 'participate' as const },
-  { to: '/methodology', key: 'nav_method' as const },
-  { to: '/about', key: 'nav_about' as const },
 ]
 
 export function Header() {
