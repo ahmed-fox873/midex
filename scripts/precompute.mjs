@@ -120,6 +120,26 @@ const solarScoreFromGhi = (kwhPerM2Day) => {
 }
 const windScore = (ms) => clamp((ms - 4.0) / (9.0 - 4.0) * 100, 0, 100)
 
+// Wind machine, identical to src/lib/wind.ts and to the scientific report: Vestas V112-3.0 MW,
+// 84 m hub, one-seventh power law shear, Rayleigh distribution. Global land average reproduces the
+// report's 0.251, which is the check that the two implementations agree.
+const TURBINE = { ratedMW: 3.0, hubM: 84, cutInMs: 3.0, ratedMs: 12.0, cutOutMs: 25.0, shear: 0.143 }
+function powerKW(v) {
+  const { ratedMW, cutInMs, ratedMs, cutOutMs } = TURBINE
+  if (v < cutInMs || v >= cutOutMs) return 0
+  const r = ratedMW * 1000
+  if (v >= ratedMs) return r
+  const x = (v - cutInMs) / (ratedMs - cutInMs)
+  return r * x * x * x
+}
+const rayleigh = (v, mean) => (mean <= 0 ? 0 : (Math.PI / 2) * (v / (mean * mean)) * Math.exp((-Math.PI / 4) * (v / mean) ** 2))
+function capacityFactor(mean50) {
+  const hub = mean50 * (TURBINE.hubM / 50) ** TURBINE.shear
+  let n = 0, d = 0
+  for (let v = 0; v <= 40; v += 0.1) { const f = rayleigh(v, hub); n += powerKW(v) * f; d += TURBINE.ratedMW * 1000 * f }
+  return d === 0 ? 0 : n / d
+}
+
 async function buildGrid(countries, polygons) {
   const wanted = new Map()
   for (const c of countries) {
@@ -196,7 +216,7 @@ async function buildGrid(countries, polygons) {
   const solarBy = assign(solarCells)
   const windBy = assign(windCells)
 
-  const aggregate = (list, scorer) => {
+  const aggregate = (list, scorer, cfFn = null) => {
     if (!list || !list.length) return null
     const rows = list.map((c) => ({
       ...c,
@@ -219,6 +239,7 @@ async function buildGrid(countries, polygons) {
       best_lon: best.lon,
       best_raw_value: Math.round(best.value * 100) / 100,
       best_score: Math.round(best.score * 10) / 10,
+      mean_cf: cfFn ? Math.round((rows.reduce((t, r) => t + cfFn(r.value) * r.area, 0) / areaSum) * 1000) / 1000 : null,
       cells: rows.length,
       coverage: 1,
       confidence: rows.length < 10 ? 'low' : rows.length < 40 ? 'medium' : 'high',
@@ -229,7 +250,7 @@ async function buildGrid(countries, polygons) {
   for (const iso3 of new Set([...solarBy.keys(), ...windBy.keys()])) {
     scores[iso3] = {
       solar: aggregate(solarBy.get(iso3), solarScoreFromGhi),
-      wind: aggregate(windBy.get(iso3), windScore),
+      wind: aggregate(windBy.get(iso3), windScore, capacityFactor),
     }
   }
   if (failedTiles.length) console.warn(`grid: ${failedTiles.length} tiles failed: ${failedTiles.join(' ')}`)

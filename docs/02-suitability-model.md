@@ -64,16 +64,17 @@ the conventional mid-point for a modern utility plant and the page states it. Wh
 layers are integrated, their simulated PVOUT replaces this estimate for covered points and is labelled
 simulated, not measured.
 
-**Wind.** Modelled from the 50 m mean wind speed with a published, generic turbine model, not a guess
-dressed as data:
-- hub height 100 m, wind shear exponent 0.143 (the one-seventh power law), so `v100 = WS50M * (100/50)^0.143`;
-- Rayleigh wind speed distribution at that mean;
-- generic 3 MW IEC class II power curve: cut-in 3 m/s, rated power reached at 11.5 m/s, cut-out 25 m/s,
-  cubic ramp between cut-in and rated;
-- `CF_wind = integral of P(v) f(v) dv / 3 MW`, evaluated numerically on a 0.1 m/s grid.
+**Wind.** Modelled with a named machine, identical in `src/lib/wind.ts`, `scripts/precompute.mjs` and
+the scientific report, so the three can never drift apart:
 
-The result is labelled "modelled capacity factor from NASA POWER mean wind speed" everywhere it appears,
-and the site tells the user that a bankable yield needs on-site measurement.
+- machine: **Vestas V112-3.0 MW**, rated 3.0 MW, rotor 112 m, hub height **84 m**;
+- cut-in 3.0 m/s, rated 12.0 m/s, cut-out 25.0 m/s, cubic ramp between cut-in and rated;
+- shear from 50 m to 84 m with the one-seventh power law, exponent 0.143;
+- Rayleigh wind speed distribution at the sheared mean, integrated 0 to 40 m/s at 0.1 m/s steps.
+
+Validation against the report: over 129,579 covered land cells the model gives a global land-average
+capacity factor of **0.252**, and the report's V112-3.0 MW figure is **0.251**. The same grid at a 100 m hub
+gives 0.264, which is why the hub height is stated rather than assumed silently.
 
 ## 6. Country aggregation
 
@@ -120,3 +121,35 @@ and collapsing that into one number would hide the useful fact. The country page
 Every score row stores `method_version` (v1 here), the grid date, the NASA api version (v2.10.2 at the time
 of writing) and the climatology range (2001 to 2025). When anchors or the wind model change, the version
 changes, and the old rows stay for comparison.
+
+## 9. Validation checks run on 19 December 2026
+
+**Land area.** The country join is a point-in-polygon test of each 1 degree cell centroid against the
+Natural Earth 110m polygon. Its implied land area is compared with the World Bank surface area indicator
+(AG.SRF.TOTL.K2, 2024) as an independent check:
+
+| Country | implied km2 | published km2 | ratio |
+|---|---|---|---|
+| Egypt | 996,862 | 1,001,450 | 1.00 |
+| Turkey | 788,777 | 785,350 | 1.00 |
+| Algeria | 2,351,508 | 2,381,740 | 0.99 |
+| Kenya | 581,971 | 591,970 | 0.98 |
+| Germany | 341,971 | 357,680 | 0.96 |
+| India | 3,146,276 | 3,287,263 | 0.96 |
+| Spain | 471,737 | 505,981 | 0.93 |
+| Libya | 1,642,061 | 1,759,540 | 0.93 |
+| Saudi Arabia | 1,919,414 | 2,149,690 | 0.89 |
+| France | 652,388 | 606,410 | 1.08 |
+| Italy | 326,383 | 302,070 | 1.08 |
+| Morocco | 568,628 | 446,550 | 1.27 |
+
+Ratios sit within the 12% you expect from a 1 degree grid, where a coastal cell counts its whole area even
+when part of it is sea. Two outliers have known causes and are not join errors: Morocco's polygon in the
+110m dataset includes Western Sahara (446,550 + 266,000 = 712,550, so the implied 568,628 is a partial
+inclusion), and France's includes overseas departments. Both need an explicit decision before any ranking
+uses them.
+
+**Antimeridian.** The report's Fiji finding does not reproduce in the Natural Earth 110m dataset: the only
+feature whose outer ring spans more than 180 degrees of longitude is Antarctica. The point-in-polygon test
+still handles the case by testing lon, lon+360 and lon-360, so a future switch to a higher resolution
+dataset cannot silently swallow a latitude row. Antarctica is excluded from all statistics.

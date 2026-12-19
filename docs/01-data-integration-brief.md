@@ -182,6 +182,10 @@ to 7.5% for the rest of the world. Since 2022 IRENA uses country-specific WACC f
 for 100 countries; that tool's values are not published as open data, so the site uses the documented
 regional default and lets the visitor change it.
 
+Wind machine used by the model, identical to the report: Vestas V112-3.0 MW, 84 m hub, cut-in 3, rated 12,
+cut-out 25 m/s, Rayleigh distribution, one-seventh shear. Its global land average capacity factor is 0.252
+against the report's 0.251, which is the check that the two agree.
+
 Table A3, onshore wind O&M, 2023 USD/kW/year: Sweden 40, Ireland 33, Germany 47, Denmark 35,
 United States 40, Norway 39, Japan 88, Brazil 26, Canada 35, Mexico 43, Spain 25, United Kingdom 36,
 France 46, China 26, India 20, Australia 34, other OECD 40, other non-OECD 33.
