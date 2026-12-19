@@ -32,19 +32,21 @@ Annual solar insolation is `H = ALLSKY_SFC_SW_DWN * 365.25` kWh/m2/year.
 
 ## 3. Solar score
 
-The score is expressed on an equivalent PV yield so it can be read next to published yield figures:
+The score is a pure resource score: annual insolation mapped linearly onto 0 to 100. No performance ratio
+is folded in, because the score is meant to measure the resource, not a PV assumption.
 
 ```
 H            = ALLSKY_SFC_SW_DWN * 365.25          kWh/m2/year
-pvout_eq     = H * PR                              kWh/kWp/year, PR = 0.80 (stated assumption)
-solar_score  = clamp( (pvout_eq - 800) / (2100 - 800) * 100 , 0 , 100 )
+solar_score  = clamp( (H - 1200) / (2400 - 1200) * 100 , 0 , 100 )
 ```
 
-Anchors are a disclosed policy choice, not a measurement: 800 kWh/kWp/year is the bottom of what is built
-commercially at all, and 2,100 is the top of the world's desert belt. Germany at roughly 1,220 kWh/m2/year
-scores about 11, Egypt at 2,476 scores about 88. That ordering is the physical resource, not the market:
-Germany's solar fleet exists because of policy, not because its irradiance is strong, and the interface says
-so rather than hiding it behind a friendly number.
+Anchors are a disclosed policy choice, not a measurement: 1,200 kWh/m2/year is the practical floor for
+utility PV at high latitude and 2,400 is the top of the world's desert belt. Germany at about 1,220 scores
+0.2, Denmark at about 1,190 scores 0.0, Egypt at about 2,476 scores 99.9. That ordering is the physical
+resource, not the market: Germany's solar fleet exists because of policy, not because its irradiance is
+strong, and the interface says so rather than hiding it behind a friendly number.
+
+The performance ratio of 0.80 appears only where a capacity factor is needed, and is labelled there.
 
 ## 4. Wind score
 
@@ -93,7 +95,12 @@ For each country and each technology:
    - `median_score`: area-weighted median, the honest national picture;
    - `best_cell`: the coordinates and raw value of the highest scoring cell, so a user can go and look at it;
    - `cells`: the number of valid cells, and `coverage` = valid cells / land cells.
-4. confidence:
+4. `cf_top_quartile`: the area-weighted capacity factor over that same top quartile of cells. This is the
+   only capacity factor used for cost. `cf_all_cells` is kept as a labelled comparison and is never the
+   LCOE input, because a national mean describes a country and siting is about the best land.
+5. `top_quartile_cells`: how many cells the top quartile actually contains, so a country whose figure rests
+   on two cells says so next to its number.
+6. confidence:
    - `low` if fewer than 10 valid cells, or coverage under 0.5 (small or poorly covered countries);
    - `medium` if fewer than 40 valid cells;
    - `high` otherwise.

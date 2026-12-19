@@ -148,12 +148,12 @@ function nasaRegional(param, b) {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
-// Solar score is expressed on PV-equivalent yield (kWh/kWp/year) so it is comparable with the measured
-// Global Solar Atlas PVOUT: GHI_annual * performance ratio 0.80, mapped 800 to 2100 onto 0 to 100.
-const PR = 0.80
+// Solar score is a resource score: annual insolation in kWh/m2/year mapped 1200 to 2400 onto 0 to 100.
+// No performance ratio is folded in, so the score measures the resource and not a PV assumption.
+// (The 0.80 performance ratio is used only when a capacity factor is needed, and is labelled there.)
 const solarScoreFromGhi = (kwhPerM2Day) => {
-  const pvoutEq = kwhPerM2Day * 365.25 * PR
-  return clamp((pvoutEq - 800) / (2100 - 800) * 100, 0, 100)
+  const annual = kwhPerM2Day * 365.25
+  return clamp((annual - 1200) / (2400 - 1200) * 100, 0, 100)
 }
 const windScore = (ms) => clamp((ms - 4.0) / (9.0 - 4.0) * 100, 0, 100)
 
@@ -178,8 +178,8 @@ function powerKW(v) {
   return 0
 }
 const rayleigh = (v, mean) => (mean <= 0 ? 0 : (Math.PI / 2) * (v / (mean * mean)) * Math.exp((-Math.PI / 4) * (v / mean) ** 2))
-function capacityFactor(mean50) {
-  const hub = mean50 * (TURBINE.hubM / 50) ** TURBINE.shear
+function capacityFactor(mean50, hubM = TURBINE.hubM) {
+  const hub = mean50 * (hubM / 50) ** TURBINE.shear
   let n = 0, d = 0
   for (let v = 0; v <= 40; v += 0.1) { const f = rayleigh(v, hub); n += powerKW(v) * f; d += TURBINE.ratedMW * 1000 * f }
   return d === 0 ? 0 : n / d
@@ -284,7 +284,15 @@ async function buildGrid(countries, polygons) {
       best_lon: best.lon,
       best_raw_value: Math.round(best.value * 100) / 100,
       best_score: Math.round(best.score * 10) / 10,
-      mean_cf: cfFn ? Math.round((rows.reduce((t, r) => t + cfFn(r.value) * r.area, 0) / areaSum) * 1000) / 1000 : null,
+      // capacity factor uses the same area-weighted top quartile of cells that sets the score, so the
+      // site and the report aggregate the same way: siting is about the best land, not the national mean
+      // capacity factors: the area-weighted top quartile of cells is the LCOE input, the all-cell area
+      // weighted mean is kept as a labelled comparison, never as the cost input
+      cf_top_quartile: cfFn ? Math.round((top.reduce((t, r) => t + cfFn(r.value) * r.area, 0) / topArea) * 1000) / 1000 : null,
+      cf_all_cells: cfFn ? Math.round((rows.reduce((t, r) => t + cfFn(r.value) * r.area, 0) / areaSum) * 1000) / 1000 : null,
+      cf_100m_top_quartile: cfFn ? Math.round((top.reduce((t, r) => t + cfFn(r.value, 100) * r.area, 0) / topArea) * 1000) / 1000 : null,
+      mean_wind_50m: Math.round((rows.reduce((t, r) => t + r.value * r.area, 0) / areaSum) * 100) / 100,
+      top_quartile_cells: cut,
       cells: rows.length,
       coverage: 1,
       confidence: rows.length < 10 ? 'low' : rows.length < 40 ? 'medium' : 'high',
@@ -294,7 +302,7 @@ async function buildGrid(countries, polygons) {
   const scores = {}
   for (const iso3 of new Set([...solarBy.keys(), ...windBy.keys()])) {
     scores[iso3] = {
-      solar: aggregate(solarBy.get(iso3), solarScoreFromGhi),
+      solar: aggregate(solarBy.get(iso3), solarScoreFromGhi, (kwhPerM2Day) => (kwhPerM2Day * 365.25 * 0.80) / 8760),
       wind: aggregate(windBy.get(iso3), windScore, capacityFactor),
     }
   }
