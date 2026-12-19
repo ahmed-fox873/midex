@@ -9,7 +9,7 @@ type Shape = {
   iso: string; name_en: string; name_ar: string | null; d: string
   solar: number | null; wind: number | null; solar_cells: number; wind_cells: number
 }
-type WorldFile = { width: number; height: number; meta: { source: string; scores: { method_version: string; grid_date: string } }; shapes: Shape[] }
+type WorldFile = { width: number; height: number; meta: { source: string; scores: { method_version: string; grid_date: string; generated_at?: string } }; shapes: Shape[] }
 type PointCell = [number, number, number, number] // lon, lat, value, samples
 
 type PointData = { meta: { source: string; generated_at: string }; solar: PointCell[]; wind: PointCell[] }
@@ -41,7 +41,11 @@ export function MapPage() {
   const { t, lang } = useI18n()
   const [world, setWorld] = useState<WorldFile | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tech, setTech] = useState<'solar' | 'wind'>('solar')
+  const [tech, setTech] = useState<'solar' | 'wind'>(() => {
+    // a shared link can open straight on the wind tab
+    const fromUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tech') : null
+    return fromUrl === 'wind' ? 'wind' : 'solar'
+  })
   const [selected, setSelected] = useState<Shape | null>(null)
   const [point, setPoint] = useState<{ lon: number; lat: number; solar: number | null; wind: number | null; n: number } | null>(null)
 
@@ -225,7 +229,9 @@ export function MapPage() {
           )}
 
           <div className="card">
-            <h3 className="text-sm font-semibold">{lang === 'ar' ? 'أعلى الدول' : 'Top countries'}</h3>
+            <h3 className="text-sm font-semibold">
+              {lang === 'ar' ? 'أعلى الدول' : 'Top countries'} · {tech === 'solar' ? t('score_solar') : t('score_wind')}
+            </h3>
             <ol className="mt-3 space-y-1.5">
               {ranked.map((s, i) => {
                 const v = tech === 'solar' ? s.solar : s.wind
@@ -245,11 +251,13 @@ export function MapPage() {
                 )
               })}
             </ol>
-            <p className="muted mt-2 text-[11px]">
-              {lang === 'ar'
-                ? 'سعة الرياح محسوبة عند ارتفاع محور 94 مترًا، وهي افتراض معلن وليست قياسًا.'
-                : 'Wind capacity factor is computed at a stated 94 m hub height; that is an assumption, not a measurement.'}
-            </p>
+            {tech === 'wind' ? (
+              <p className="muted mt-2 text-[11px]">
+                {lang === 'ar'
+                  ? 'سعة الرياح محسوبة عند ارتفاع محور 94 مترًا، وهي افتراض معلن وليست قياسًا.'
+                  : 'Wind capacity factor is computed at a stated 94 m hub height; that is an assumption, not a measurement.'}
+              </p>
+            ) : null}
             <Link to="/methodology" className="mt-2 inline-block text-[11px] text-leaf-300 hover:underline">
               {t('screening_title')}
             </Link>
@@ -260,6 +268,7 @@ export function MapPage() {
       {world && (
         <p className="muted mt-6 text-[11px]">
           {world.meta.source} · {lang === 'ar' ? 'إصدار المنهجية' : 'method version'} {world.meta.scores.method_version} · {lang === 'ar' ? 'تاريخ الشبكة' : 'grid date'} {world.meta.scores.grid_date}
+          {world.meta.scores.generated_at ? ` · ${lang === 'ar' ? 'بُني في' : 'built'} ${new Date(world.meta.scores.generated_at).toISOString().slice(0, 16).replace('T', ' ')}Z` : ''}
         </p>
       )}
     </div>

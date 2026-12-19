@@ -422,4 +422,8 @@ if (!args['skip-grid']) {
     countries: scores,
   }))
   console.log(`scores: ${Object.keys(scores).length} countries`)
+
+  // the map and the country pages must be built from the same run: refresh the map assets here
+  await import('./build-map.mjs')
+  console.log('map assets refreshed from this run')
 }

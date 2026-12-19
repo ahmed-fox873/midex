@@ -52,7 +52,7 @@ writeFileSync(join(OUT, 'world.json'), JSON.stringify({
   width: W, height: H,
   meta: {
     source: 'Natural Earth 110m, public domain',
-    scores: { method_version: scores.meta.method_version, grid_date: scores.meta.grid_date },
+    scores: { method_version: scores.meta.method_version, grid_date: scores.meta.grid_date, generated_at: scores.meta.generated_at },
   },
   shapes,
 }))
