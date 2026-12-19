@@ -4,7 +4,7 @@ import { asset, formatNumber } from '../lib/data'
 import { plantOutcome } from '../lib/plant'
 import { SourceChip } from './Provenance'
 
-type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; grid_km: number | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
+type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
   meta: { country: string; grid_km: number; generated_at: string; constraints: string[] }
   coverage: { land_cells: number; suitable_cells: number; share: number | null }
@@ -96,7 +96,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                   <span className="num text-leaf-300">{formatNumber(b.area_km2, 0, lang)} km²</span>
                 </div>
                 <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
-                  <span>{ar ? 'الشبكة' : 'grid'} {b.grid_km ?? '—'} km</span>
+                  <span>{ar ? 'أقرب خط' : 'line'} {b.grid_kv ? `${b.grid_kv} kV` : '—'} · {b.grid_km ?? '—'} km</span>
                   <span>{ar ? 'الطريق' : 'road'} {b.road_km ?? '—'} km</span>
                   <span>{ar ? 'مدينة' : 'city'} {b.city_km ?? '—'} km</span>
                   <span className="text-leaf-300">{ar ? 'درجة' : 'score'} {b.score ?? '—'}</span>
@@ -124,8 +124,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             </li>
             <li>
               {ar
-                ? 'المسافات من OpenStreetMap: خطوط الكهرباء والمحطات والطرق والمدن. لا تعرف سعة المحطة ولا جهد الخط، ولا ملكية الأرض ولا التصاريح، ولا تكلفة توصيل فعلية.'
-                : 'Distances come from OpenStreetMap: power lines, substations, roads and cities. They do not know a substation\u2019s spare capacity or a line\u2019s voltage, and there is no land ownership, permits or real connection cost here.'}
+                ? 'لا تشمل: ملكية الأرض، ولا التصاريح، ولا تكلفة التوصيل الفعلية.'
+                : 'Not included: land ownership, permits, or the real cost of a connection.'}
             </li>
             <li>
               {ar

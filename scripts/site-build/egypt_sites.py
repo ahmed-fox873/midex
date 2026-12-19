@@ -170,17 +170,65 @@ def nearest(buckets, lon, lat, max_ring=30):
             for y in range(by - r, by + r + 1):
                 if r > 0 and abs(x - bx) != r and abs(y - by) != r:
                     continue          # only the ring, not the filled square
-                for (plon, plat) in buckets.get((x, y), ()):
+                for pt in buckets.get((x, y), ()):
+                    plon, plat = pt[0], pt[1]
                     dx = (plon - lon) * 111.32 * math.cos(math.radians(lat))
                     dy = (plat - lat) * 110.54
                     d = math.hypot(dx, dy)
                     if d < best_d:
-                        best_d, best = d, (plon, plat)
+                        best_d, best = d, pt
         if best is not None and best_d <= (r) * 11.1:
             break                     # nothing in an outer ring can be closer
-    return None if best is None else round(best_d, 1)
+    return (None, None) if best is None else (round(best_d, 1), best)
 
-grid_b = bucket(access['grid'] + access['substations'])
+# grid features carry a voltage where OSM records one; the ranking uses the voltage, not just the distance
+def voltage_buckets(points):
+    hv, mv, lv = {}, {}, {}
+    for lon, lat, v in points:
+        key = (math.floor(lon * 10), math.floor(lat * 10))
+        target = hv if (v or 0) >= 220000 else mv if (v or 0) >= 66000 else lv
+        target.setdefault(key, []).append((lon, lat, v))
+    return hv, mv, lv
+
+hv_lines, mv_lines, lv_lines = voltage_buckets(access['grid'])
+hv_subs, mv_subs, lv_subs = voltage_buckets(access['substations'])
+
+def merge(a, b):
+    out = {k: list(v) for k, v in a.items()}
+    for k, v in b.items():
+        out.setdefault(k, []).extend(v)
+    return out
+
+hv_b = merge(hv_lines, hv_subs)
+mv_b = merge(mv_lines, mv_subs)
+lv_b = merge(lv_lines, lv_subs)
+grid_b = merge(hv_b, merge(mv_b, lv_b))
+
+def has_nearby(buckets, lon, lat, rings=6):
+    bx, by = math.floor(lon * 10), math.floor(lat * 10)
+    for x in range(bx - rings, bx + rings + 1):
+        for y in range(by - rings, by + rings + 1):
+            if (x, y) in buckets:
+                return True
+    return False
+
+def nearest_voltage(lon, lat):
+    """Nearest connection and its voltage class, within about 65 km."""
+    if has_nearby(hv_b, lon, lat):
+        km, pt = nearest(hv_b, lon, lat, max_ring=6)
+        if km is not None:
+            return km, 'hv', pt[2] if len(pt) > 2 else None
+    if has_nearby(mv_b, lon, lat):
+        km, pt = nearest(mv_b, lon, lat, max_ring=6)
+        if km is not None:
+            return km, 'mv', pt[2] if len(pt) > 2 else None
+    if has_nearby(lv_b, lon, lat):
+        km, pt = nearest(lv_b, lon, lat, max_ring=6)
+        if km is not None:
+            return km, 'lv', pt[2] if len(pt) > 2 else None
+    return None, None, None
+
+VOLTAGE_FACTOR = {'hv': 0.95, 'mv': 0.6, 'lv': 0.35}
 road_b = bucket(access['roads'])
 city_b = bucket(access['cities'])
 
@@ -232,9 +280,9 @@ for j in range(0, H - BLOCK + 1, BLOCK):
             lon = BBOX[0] + (i + BLOCK / 2) * STEP
             lat = BBOX[3] - (j + BLOCK / 2) * STEP
             ghi = solar_at(lon, lat)
-            g_km = nearest(grid_b, lon, lat)
-            r_km = nearest(road_b, lon, lat)
-            c_km = nearest(city_b, lon, lat)
+            g_km, v_class, v_kv = nearest_voltage(lon, lat)
+            r_km, _ = nearest(road_b, lon, lat, max_ring=6)
+            c_km, _ = nearest(city_b, lon, lat, max_ring=20)
             # ranking is access first, because within one NASA cell the sunshine is identical:
             # grid connection dominates, then road access, then distance to a demand centre
             penalty = None if (g_km is None or r_km is None) else round(g_km + r_km + 0.1 * (c_km or 0), 1)
@@ -243,7 +291,7 @@ for j in range(0, H - BLOCK + 1, BLOCK):
             score = None
             if penalty is not None and ghi:
                 resource = max(0.0, min(1.0, (ghi - 4.5) / (7.5 - 4.5)))
-                access_f = math.exp(-penalty / 30)
+                access_f = math.exp(-penalty / 30) * VOLTAGE_FACTOR.get(v_class, 0.35)
                 score = round(100 * (0.6 * resource + 0.4 * access_f), 1)
             blocks.append({
                 'lon': round(lon, 3),
@@ -251,6 +299,8 @@ for j in range(0, H - BLOCK + 1, BLOCK):
                 'area_km2': round(BLOCK * BLOCK * (STEP * 111.32) * (STEP * 110.54)),
                 'ghi_daily': round(ghi, 2) if ghi else None,
                 'grid_km': g_km,
+                'grid_class': v_class,
+                'grid_kv': (v_kv // 1000) if v_kv else None,
                 'road_km': r_km,
                 'city_km': c_km,
                 'penalty': penalty,
