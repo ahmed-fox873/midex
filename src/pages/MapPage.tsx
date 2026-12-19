@@ -60,7 +60,13 @@ export function MapPage() {
     if (!world) return []
     return [...world.shapes]
       .filter((s) => (tech === 'solar' ? s.solar : s.wind) !== null)
-      .sort((a, b) => (Number(tech === 'solar' ? b.solar : b.wind)) - Number(tech === 'solar' ? a.solar : a.wind))
+      .sort((a, b) => {
+        const av = Number(tech === 'solar' ? a.solar : a.wind)
+        const bv = Number(tech === 'solar' ? b.solar : b.wind)
+        if (bv !== av) return bv - av
+        // inside a clipped group, order by the insolation that produced the score
+        return Number(b.solar_insolation ?? 0) - Number(a.solar_insolation ?? 0)
+      })
       .slice(0, 14)
   }, [world, tech])
 
