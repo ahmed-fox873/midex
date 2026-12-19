@@ -45,10 +45,12 @@ export type Summary = {
          wind: { iso: string; name_en: string; name_ar: string | null; score: number | null; insolation: number | null }[] }
 }
 
-export const useCountries = () => useJson<Country[]>('/data/countries.json')
-export const useSummary = () => useJson<Summary>('/data/summary.json')
-export const useScores = () => useJson<ScoresFile>('/data/scores.json')
-export const useCarbon = () => useJson<CarbonFile>('/data/carbon.json')
+export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
+
+export const useCountries = () => useJson<Country[]>(asset('data/countries.json'))
+export const useSummary = () => useJson<Summary>(asset('data/summary.json'))
+export const useScores = () => useJson<ScoresFile>(asset('data/scores.json'))
+export const useCarbon = () => useJson<CarbonFile>(asset('data/carbon.json'))
 
 // Numbers stay in Latin digits in both languages: a scientific figure is read, compared and copied,
 // and Arabic-Indic digits break tabular alignment and copy-paste.

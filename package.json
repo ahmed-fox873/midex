@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "precompute": "node scripts/precompute.mjs"
+    "precompute": "node scripts/precompute.mjs",
+    "build:gh": "BASE_PATH=/$GH_REPO/ vite build && node scripts/dev/pages-fallback.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
