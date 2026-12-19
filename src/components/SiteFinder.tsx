@@ -132,8 +132,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             </li>
             <li>
               {ar
-                ? 'المحميات من OpenStreetMap وهي ناقصة لمصر؛ القاعدة الرسمية (WDPA) تحتاج تسجيلًا لم أستطع إتمامه هنا.'
-                : 'Protected areas come from OpenStreetMap and are incomplete for Egypt; the authoritative WDPA register needs a registration I could not complete here.'}
+                ? 'المحميات من OpenStreetMap وهي ناقصة؛ القاعدة الرسمية (WDPA) تحتاج تسجيلًا لم أستطع إتمامه هنا.'
+                : 'Protected areas come from OpenStreetMap and are incomplete; the authoritative WDPA register needs a registration I could not complete here.'}
             </li>
             <li>
               {ar
