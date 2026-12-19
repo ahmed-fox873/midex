@@ -98,6 +98,11 @@ async function loadCountries() {
   }))
 }
 
+async function loadGlaciers() {
+  const geo = await cachedJson('naturalearth-glaciers', 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_glaciated_areas.geojson')
+  return geo.features.map((f) => f.geometry)
+}
+
 async function loadPolygons() {
   const geo = await cachedJson('naturalearth-110m', 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson')
   const map = new Map()
@@ -127,6 +132,13 @@ async function loadPolygons() {
     }
   }
   return map
+}
+
+// Glaciated areas are excluded from the land cells: an ice sheet is not a project site, and leaving
+// Greenland at the top of the wind ranking would discredit the whole screen. Stated on the method page.
+function onGlacier(lon, lat, glaciers) {
+  for (const g of glaciers) if (inPolygon([lon, lat], g)) return true
+  return false
 }
 
 /** Country membership including the recorded territory decisions. */
@@ -185,7 +197,7 @@ function capacityFactor(mean50, hubM = TURBINE.hubM) {
   return d === 0 ? 0 : n / d
 }
 
-async function buildGrid(countries, polygons) {
+async function buildGrid(countries, polygons, glaciers = []) {
   const wanted = new Map()
   for (const c of countries) {
     if (ONLY && !ONLY.includes(c.iso3)) continue
@@ -231,12 +243,12 @@ async function buildGrid(countries, polygons) {
     for (const f of solar.features ?? []) {
       const [lon, lat] = f.geometry.coordinates
       const v = f.properties.parameter.ALLSKY_SFC_SW_DWN?.ANN
-      if (typeof v === 'number' && v > -900) solarCells.push({ lat, lon, value: v })
+      if (typeof v === 'number' && v > -900 && !onGlacier(lon, lat, glaciers)) solarCells.push({ lat, lon, value: v })
     }
     for (const f of wind.features ?? []) {
       const [lon, lat] = f.geometry.coordinates
       const v = f.properties.parameter.WS50M?.ANN
-      if (typeof v === 'number' && v > -900) windCells.push({ lat, lon, value: v })
+      if (typeof v === 'number' && v > -900 && !onGlacier(lon, lat, glaciers)) windCells.push({ lat, lon, value: v })
     }
     done++
     if (done % 10 === 0) console.log(`  tiles ${done}/${tiles.size}, solar ${solarCells.length}, wind ${windCells.length}`)
@@ -284,6 +296,10 @@ async function buildGrid(countries, polygons) {
       best_lon: best.lon,
       best_raw_value: Math.round(best.value * 100) / 100,
       best_score: Math.round(best.score * 10) / 10,
+      best_insolation_kwh_m2_year: Math.round(best.value * 365.25),
+      // the same statistic that produced the score, so a clipped country can still be ordered honestly
+      top_quartile_raw_value: Math.round((top.reduce((t, r) => t + r.value * r.area, 0) / topArea) * 100) / 100,
+      top_quartile_insolation_kwh_m2_year: Math.round((top.reduce((t, r) => t + r.value * r.area, 0) / topArea) * 365.25),
       // capacity factor uses the same area-weighted top quartile of cells that sets the score, so the
       // site and the report aggregate the same way: siting is about the best land, not the national mean
       // capacity factors: the area-weighted top quartile of cells is the LCOE input, the all-cell area
@@ -396,7 +412,9 @@ writeFileSync(join(OUT, 'carbon.json'), JSON.stringify({
 console.log(`carbon: ${Object.keys(carbon).length} countries`)
 
 if (!args['skip-grid']) {
-  const scores = await buildGrid(countries, polygons)
+  const glaciers = await loadGlaciers()
+  console.log(`glaciated areas excluded: ${glaciers.length} polygons`)
+  const scores = await buildGrid(countries, polygons, glaciers)
   // accumulate across batch runs: a country already computed at the same method version and grid date
   // is kept, so the global grid can be built in several sessions without losing earlier work
   const scoresFile = join(OUT, 'scores.json')

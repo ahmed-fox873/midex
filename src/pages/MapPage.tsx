@@ -7,7 +7,7 @@ import { Skeleton } from '../components/Skeleton'
 
 type Shape = {
   iso: string; name_en: string; name_ar: string | null; d: string
-  solar: number | null; wind: number | null; solar_cells: number; wind_cells: number
+  solar: number | null; wind: number | null; solar_cells: number; wind_cells: number; solar_insolation: number | null
 }
 type WorldFile = { width: number; height: number; meta: { source: string; scores: { method_version: string; grid_date: string; generated_at?: string } }; shapes: Shape[] }
 type PointCell = [number, number, number, number] // lon, lat, value, samples
@@ -224,6 +224,11 @@ export function MapPage() {
                   ) : null}
                 </div>
               </div>
+              {tech === 'solar' && selected.solar !== null && selected.solar >= 99.95 && selected.solar_insolation ? (
+                <p className="muted mt-2 text-[11px]">
+                  {lang === 'ar' ? 'الإشعاع السنوي لأفضل ٢٥٪:' : 'Annual insolation over the best 25%:'} <span className="num">{formatNumber(selected.solar_insolation, 0, lang)}</span> kWh/m²/yr
+                </p>
+              ) : null}
               <p className="muted mt-3 text-[11px]">{t('disclaimer')}</p>
             </div>
           )}
@@ -245,7 +250,12 @@ export function MapPage() {
                         <span className="w-4 text-white/35">{i + 1}</span>
                         <span>{name(s)}</span>
                       </span>
-                      <span className="num text-white/60">{v === null ? '—' : formatNumber(v, 0, lang)}</span>
+                      <span className="num text-white/60">
+                        {v === null ? '—' : formatNumber(v, 1, lang)}
+                        {tech === 'solar' && v !== null && v >= 99.95 && s.solar_insolation ? (
+                          <span className="ms-1 text-[10px] text-white/35">{formatNumber(s.solar_insolation, 0, lang)}</span>
+                        ) : null}
+                      </span>
                     </button>
                   </li>
                 )

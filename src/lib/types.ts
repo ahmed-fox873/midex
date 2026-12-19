@@ -14,6 +14,13 @@ export type Technology = 'solar' | 'wind'
 
 export type CountryScore = {
   best_quartile_score: number | null
+  cf_top_quartile?: number | null
+  best_insolation_kwh_m2_year?: number | null
+  top_quartile_insolation_kwh_m2_year?: number | null
+  cf_all_cells?: number | null
+  cf_100m_top_quartile?: number | null
+  mean_wind_50m?: number | null
+  top_quartile_cells?: number
   median_score: number | null
   best_lat: number | null
   best_lon: number | null

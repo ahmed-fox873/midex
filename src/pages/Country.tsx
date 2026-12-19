@@ -4,6 +4,7 @@ import { formatDate, formatNumber, useCarbon, useCountries, useScores } from '..
 import { Metric, Panel, SourceChip } from '../components/Provenance'
 import { ScoreBar } from '../components/ScoreBar'
 import { Sparkline } from '../components/Sparkline'
+import { CostPanel } from '../components/CostPanel'
 import { ErrorState, Skeleton } from '../components/Skeleton'
 
 const MIX_ORDER = ['Solar', 'Wind', 'Hydro', 'Bioenergy', 'Other renewables', 'Nuclear', 'Gas', 'Coal', 'Other fossil']
@@ -60,9 +61,14 @@ export function CountryPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel title={t('score_solar')} aside={<SourceChip source="NASA POWER" period={nasaPeriod} kind="computed" />}>
           <div className="space-y-4">
-            <ScoreBar score={score?.solar?.best_quartile_score ?? null} label={t('best_quartile')} />
-            <ScoreBar score={score?.solar?.median_score ?? null} label={t('median')} />
+            <ScoreBar score={score?.solar?.best_quartile_score ?? null} label={t('best_quartile')} digits={1} />
+            <ScoreBar score={score?.solar?.median_score ?? null} label={t('median')} digits={1} />
           </div>
+          {score?.solar && (score.solar.best_quartile_score ?? 0) >= 99.95 && score.solar.top_quartile_insolation_kwh_m2_year ? (
+            <p className="muted mt-3 text-xs">
+              {lang === 'ar' ? 'الإشعاع السنوي لأفضل ٢٥٪ من المساحة' : 'Annual insolation over the best 25% of the land'}: <span className="num">{formatNumber(score.solar.top_quartile_insolation_kwh_m2_year, 0, lang)}</span> kWh/m²/yr
+            </p>
+          ) : null}
           <p className="muted mt-4 text-xs">
             {score?.solar
               ? `${formatNumber(score.solar.cells, 0, lang)} ${t('cells')} · ${t('confidence')}: ${t(`conf_${score.solar.confidence ?? 'low'}`)}${score.solar.best_lat !== null ? ` · ${formatNumber(score.solar.best_lat, 1, lang)}, ${formatNumber(score.solar.best_lon, 1, lang)}` : ''}`
@@ -72,8 +78,8 @@ export function CountryPage() {
 
         <Panel title={t('score_wind')} aside={<SourceChip source="NASA POWER" period={nasaPeriod} kind="computed" />}>
           <div className="space-y-4">
-            <ScoreBar score={score?.wind?.best_quartile_score ?? null} label={t('best_quartile')} tone="solar" />
-            <ScoreBar score={score?.wind?.median_score ?? null} label={t('median')} tone="solar" />
+            <ScoreBar score={score?.wind?.best_quartile_score ?? null} label={t('best_quartile')} tone="solar" digits={1} />
+            <ScoreBar score={score?.wind?.median_score ?? null} label={t('median')} tone="solar" digits={1} />
           </div>
           <p className="muted mt-4 text-xs">
             {score?.wind
@@ -129,9 +135,13 @@ export function CountryPage() {
           ) : <p className="muted text-sm">{t('unavailable')}</p>}
         </Panel>
 
-        <Panel title={t('cost_next')}>
-          <p className="muted text-sm leading-relaxed">{t('cost_next_body')}</p>
-        </Panel>
+        <CostPanel
+          iso3={iso}
+          solarCf={score?.solar?.cf_top_quartile ?? null}
+          windCf={score?.wind?.cf_top_quartile ?? null}
+          solarCells={score?.solar?.cells ?? 0}
+          windCells={score?.wind?.cells ?? 0}
+        />
       </div>
 
       <section className="mt-8">

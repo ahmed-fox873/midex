@@ -45,6 +45,7 @@ for (const f of geo.features) {
     solar: s?.solar?.best_quartile_score ?? null,
     wind: s?.wind?.best_quartile_score ?? null,
     solar_cells: s?.solar?.cells ?? 0,
+    solar_insolation: s?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
     wind_cells: s?.wind?.cells ?? 0,
   })
 }
