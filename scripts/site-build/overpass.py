@@ -4,7 +4,7 @@ Why not the country PBF: Gulf states and some others ship 200 MB+ extracts that 
 scan than a run allows, while the features actually needed are a few MB. Overpass returns geometry
 inline, so no local OSM toolchain is involved.
 """
-import json, time, urllib.parse, urllib.request
+import json, os, time, urllib.parse, urllib.request
 
 UA = 'MidexSitingResearch/1.0 (land screening; contact ahissen617@gmail.com)'
 ENDPOINT = 'https://overpass-api.de/api/interpreter'
@@ -109,8 +109,7 @@ def parse(payload):
             excl.append({'kind': kind, 'rings': [[(round(x, 3), round(y, 3)) for x, y in coords]]})
     return excl, grid, roads, cities
 
-def extract(bbox, tile_deg=6.0):
-    """Tiles the bounding box so no single query is too large."""
+def tiles_for(bbox, tile_deg):
     minLon, minLat, maxLon, maxLat = bbox
     tiles = []
     lon = minLon
@@ -120,12 +119,37 @@ def extract(bbox, tile_deg=6.0):
             tiles.append((lon, lat, min(maxLon, lon + tile_deg), min(maxLat, lat + tile_deg)))
             lat += tile_deg
         lon += tile_deg
+    return tiles
+
+def extract(bbox, tile_deg=6.0, cache_key=None, budget_s=None, cache_dir=None):
+    """Fetch the box tile by tile, caching each finished tile on disk.
+
+    A country larger than one call can be spread over several runs: finished tiles are kept, and the
+    caller learns which tiles are still missing from the returned `failed` list.
+    """
+    if cache_dir is None:
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cache_dir = os.path.join(root, '.cache', 'overpass')
+    os.makedirs(cache_dir, exist_ok=True)
+    started = time.time()
     excl, grid, roads, cities, failed = [], [], [], [], []
-    for t in tiles:
-        payload, err = fetch(t)
-        if err:
-            failed.append({'tile': t, 'error': err})
-            continue
-        e, g, r, c = parse(payload)
-        excl += e; grid += g; roads += r; cities += c
+    for t in tiles_for(bbox, tile_deg):
+        name = f"{cache_key or 'tile'}-{round(t[0],2)}_{round(t[1],2)}.json"
+        path = os.path.join(cache_dir, name)
+        if os.path.exists(path):
+            with open(path) as fh:
+                part = json.load(fh)
+        else:
+            if budget_s is not None and time.time() - started > budget_s:
+                failed.append({'tile': t, 'error': 'not fetched yet (budget)'})
+                continue
+            payload, err = fetch(t)
+            if err:
+                failed.append({'tile': t, 'error': err})
+                continue
+            e, g, r, c = parse(payload)
+            part = {'excl': e, 'grid': g, 'roads': r, 'cities': c}
+            with open(path, 'w') as fh:
+                json.dump(part, fh)
+        excl += part['excl']; grid += part['grid']; roads += part['roads']; cities += part['cities']
     return {'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities}, failed

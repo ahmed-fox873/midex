@@ -247,10 +247,13 @@ def stage_extract(iso3):
     if not meta:
         return 'not in Natural Earth or admin-1'
     import overpass
-    data, failed = overpass.extract(meta['bbox'])
+    budget = float(os.environ.get('EXTRACT_BUDGET', '45'))
+    data, failed = overpass.extract(meta['bbox'], cache_key=iso3, budget_s=budget)
+    if failed:
+        return f'{len(failed)} of {len(failed) + 1} tiles still to fetch; run again'
     if not data['grid'] and not data['roads']:
-        return f'overpass returned nothing ({failed[:1]})'
-    data['failed_tiles'] = failed
+        return 'overpass returned nothing'
+    data['failed_tiles'] = []
     json.dump(data, open(stage_path(iso3), 'w'))
     return None
 
