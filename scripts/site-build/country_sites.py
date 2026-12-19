@@ -3,7 +3,7 @@
 Per country:
   land      Natural Earth country polygon (public domain)
   slope     AWS Terrain Tiles (Mapzen terrarium, public), screened at 5%
-  exclusions OpenStreetMap extract (Geofabrik, ODbL): water, urban, farmland, other, protected (incomplete)
+  exclusions OpenStreetMap via Overpass API (ODbL): water, urban, farmland, other, protected (incomplete)
   grid      nearest connection and its tagged voltage, with an untagged line treated as UNKNOWN, not low
   access    distance to roads and to cities
   resource  NASA POWER climatology 2001-2025, one degree (coarse and stated as such on the page)
