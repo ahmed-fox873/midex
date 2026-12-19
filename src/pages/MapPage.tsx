@@ -4,8 +4,7 @@ import { useI18n } from '../i18n'
 import { asset, formatNumber } from '../lib/data'
 import { SourceChip } from '../components/Provenance'
 import { Skeleton } from '../components/Skeleton'
-import { plantOutcome, solarCf, solarScoreFromGhi, type Tech } from '../lib/plant'
-import { capacityFactor } from '../lib/wind'
+import { plantOutcome, type Tech } from '../lib/plant'
 
 type Shape = {
   iso: string; name_en: string; name_ar: string | null; d: string
@@ -19,40 +18,6 @@ type Shape = {
 type WorldFile = { width: number; height: number; meta: { source: string; scores: { method_version: string; grid_date: string; generated_at?: string } }; shapes: Shape[] }
 type PointCell = [number, number, number, number]
 type PointData = { meta: { source: string; generated_at: string }; solar: PointCell[]; wind: PointCell[] }
-
-type Parcel = {
-  lon: number; lat: number; area_km2: number; ghi_daily: number
-  grid_km: number; grid_class: string; grid_kv: number | null
-  road_km: number; city_km: number | null; score: number; wind_ms?: number
-}
-type SiteFile = { meta: { country: string; grid_km: number; generated_at?: string }; bbox?: number[]; blocks: Parcel[]; block_total: number }
-type View = { x: number; y: number; w: number; h: number }
-
-/** Country parcel files are static per build; a country without one has no land screening yet. */
-const siteCache = new Map<string, SiteFile | null>()
-async function loadSite(iso: string): Promise<SiteFile | null> {
-  if (siteCache.has(iso)) return siteCache.get(iso) ?? null
-  const res = await fetch(asset(`data/sites/${iso}.json`), { cache: 'no-cache' })
-  const data = res.ok ? ((await res.json()) as SiteFile) : null
-  siteCache.set(iso, data)
-  return data
-}
-
-/** Bounds of a country path in world pixels; paths are absolute M/L/Z pairs. */
-function boundsOf(d: string): View {
-  const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (let i = 0; i + 1 < nums.length; i += 2) {
-    const x = nums[i], y = nums[i + 1]
-    if (x < x0) x0 = x
-    if (x > x1) x1 = x
-    if (y < y0) y0 = y
-    if (y > y1) y1 = y
-  }
-  const w = Math.max(x1 - x0, 0.6), h = Math.max(y1 - y0, 0.6)
-  const padX = w * 0.06, padY = h * 0.06
-  return { x: x0 - padX, y: y0 - padY, w: w + padX * 2, h: h + padY * 2 }
-}
 
 let pointCache: PointData | null = null
 async function loadPoints(): Promise<PointData> {
@@ -83,9 +48,6 @@ export function MapPage() {
   const { t, lang } = useI18n()
   const ar = lang === 'ar'
   const [world, setWorld] = useState<WorldFile | null>(null)
-  const [deepIso] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('iso') : null,
-  )
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>(() => {
     const fromUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tech') : null
@@ -94,21 +56,11 @@ export function MapPage() {
   const [selected, setSelected] = useState<Shape | null>(null)
   const [point, setPoint] = useState<{ lon: number; lat: number; solar: number | null; wind: number | null; n: number } | null>(null)
   const [capacityMw, setCapacityMw] = useState(50)
-  const [view, setView] = useState<View | null>(null)
-  const [sites, setSites] = useState<SiteFile | null>(null)
-  const [parcel, setParcel] = useState<Parcel | null>(null)
-  const [cells, setCells] = useState<PointCell[] | null>(null)
 
   useMemo(() => {
     fetch(asset('data/world.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: WorldFile) => {
-        setWorld(d)
-        if (deepIso) {
-          const shape = d.shapes.find((s) => s.iso === deepIso.toUpperCase())
-          if (shape) pickCountry(shape, d)
-        }
-      })
+      .then((d: WorldFile) => setWorld(d))
       .catch((e: Error) => setError(e.message))
   }, [])
 
@@ -122,7 +74,7 @@ export function MapPage() {
 
   const fillFor = (s: Shape): string => {
     if (!s.rankable && mode !== 'hydro') return '#1f2a26'
-    if (mode === 'best' && !(view && (sites || cells))) {
+    if (mode === 'best') {
       if (!s.best) return '#1b2b25'
       return TECH_COLOR[s.best]
     }
@@ -141,33 +93,11 @@ export function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, mode])
 
-  const pickCountry = (s: Shape | null, w: WorldFile | null = world) => {
-    setSelected(s)
-    setPoint(null)
-    setParcel(null)
-    setSites(null)
-    setCells(null)
-    if (!s || !w) { setView(null); return }
-    setView(boundsOf(s.d))
-    loadSite(s.iso).then((file) => {
-      setSites(file)
-      if (!file) {
-        loadPoints().then((d) => {
-          const b = boundsOf(s.d)
-          const lon0 = (b.x / w.width) * 360 - 180
-          const lon1 = ((b.x + b.w) / w.width) * 360 - 180
-          const lat1 = 90 - (b.y / w.height) * 180
-          const lat0 = 90 - ((b.y + b.h) / w.height) * 180
-          setCells(d.solar.filter((c) => c[0] >= lon0 && c[0] <= lon1 && c[1] >= lat0 && c[1] <= lat1))
-        })
-      }
-    })
-  }
-
   const handleClick = (e: React.MouseEvent<SVGElement>, iso?: string) => {
     if (!world) return
     if (iso) {
-      pickCountry(world.shapes.find((s) => s.iso === iso) ?? null)
+      setSelected(world.shapes.find((s) => s.iso === iso) ?? null)
+      setPoint(null)
       return
     }
     const svg = (e.currentTarget as SVGElement).ownerSVGElement ?? (e.currentTarget as SVGSVGElement)
@@ -216,27 +146,8 @@ export function MapPage() {
       })
     : null
 
-  const parcelTech: Tech | null = parcel
-    ? (() => {
-        if (typeof parcel.wind_ms !== 'number') return null
-        const cfSolar = solarCf(parcel.ghi_daily)
-        const cfWind = capacityFactor(parcel.wind_ms)
-        if (!(cfSolar > 0) || !(cfWind > 0)) return null
-        return cfWind > cfSolar ? 'wind' : 'solar'
-      })()
-    : null
-  const parcelOutcome = parcel && parcelTech
-    ? plantOutcome({
-        tech: parcelTech,
-        capacityMw: parcel.area_km2 * 10,
-        capacityFactor: parcelTech === 'wind' ? capacityFactor(parcel.wind_ms ?? 0) : solarCf(parcel.ghi_daily),
-        iso3: selected?.iso ?? '',
-        gridIntensity: selected?.carbon_intensity ?? null,
-      })
-    : null
-
   const legendFor = () => {
-    if (mode === 'best' && !(view && (sites || cells))) {
+    if (mode === 'best') {
       return (
         <div className="flex flex-wrap items-center gap-3 text-xs">
           {(['solar', 'wind', 'hydro'] as Tech[]).map((k) => (
@@ -301,8 +212,7 @@ export function MapPage() {
             <Skeleton className="h-80" />
           ) : (
             <svg
-              viewBox={view ? `${view.x} ${view.y} ${view.w} ${view.h}` : `0 0 ${world.width} ${world.height}`}
-              style={{ background: '#04140f' }}
+              viewBox={`0 0 ${world.width} ${world.height}`}
               className="w-full cursor-crosshair"
               role="img"
               aria-label={ar ? 'خريطة ملاءمة الطاقة المتجددة' : 'Renewable suitability map'}
@@ -315,23 +225,13 @@ export function MapPage() {
                   <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              <clipPath id="mapView">
-                <rect x={view ? view.x : 0} y={view ? view.y : 0} width={view ? view.w : world.width} height={view ? view.h : world.height} />
-              </clipPath>
-              <rect
-                x={view ? view.x : 0}
-                y={view ? view.y : 0}
-                width={view ? view.w : world.width}
-                height={view ? view.h : world.height}
-                fill="#04140f"
-              />
-              <g className="map-in" clipPath="url(#mapView)">
+              <rect width={world.width} height={world.height} fill="#04140f" />
+              <g className="map-in">
                 {world.shapes.map((s) => (
                   <path
                     key={s.iso}
                     d={s.d}
                     fill={fillFor(s)}
-                    fillOpacity={view && (sites || cells) ? 0.35 : 1}
                     stroke={selected?.iso === s.iso ? '#f4f7f5' : 'rgba(255,255,255,.10)'}
                     strokeWidth={selected?.iso === s.iso ? 1.6 : 0.4}
                     className="transition-[fill] duration-300 hover:brightness-125"
@@ -345,63 +245,12 @@ export function MapPage() {
                   </path>
                 ))}
               </g>
-              {view && sites ? (
-                <g className="map-parcels" clipPath="url(#mapView)">
-                  {sites.blocks.map((b, i) => {
-                    const px = ((b.lon + 180) / 360) * world.width
-                    const py = ((90 - b.lat) / 180) * world.height
-                    const trueR = ((sites.meta.grid_km ?? 2.2) / 111.32) * (world.width / 360)
-                    const r = Math.max(trueR, view.w / 95)
-                    return (
-                      <circle
-                        key={`${b.lon},${b.lat},${i}`}
-                        cx={px}
-                        cy={py}
-                        r={r}
-                        fill={shade(b.score / 100, SUITABILITY)}
-                        stroke={parcel === b ? '#f4f7f5' : 'none'}
-                        strokeWidth={parcel === b ? r * 0.35 : 0}
-                        className="cursor-pointer"
-                        onClick={(e) => { e.stopPropagation(); setParcel(b) }}
-                      >
-                        <title>{`${b.lat.toFixed(2)}, ${b.lon.toFixed(2)} · ${Math.round(b.score)}`}</title>
-                      </circle>
-                    )
-                  })}
-                </g>
-              ) : null}
-              {view && !sites && cells ? (
-                <g className="map-cells" clipPath="url(#mapView)">
-                  {cells.map((c) => {
-                    const px = ((c[0] + 180) / 360) * world.width
-                    const py = ((90 - c[1]) / 180) * world.height
-                    const size = (2 / 360) * world.width
-                    return (
-                      <rect
-                        key={`${c[0]},${c[1]}`}
-                        x={px - size / 2}
-                        y={py - size / 2}
-                        width={size}
-                        height={size}
-                        fill={shade(solarScoreFromGhi(c[2]) / 100, SUITABILITY)}
-                      />
-                    )
-                  })}
-                </g>
-              ) : null}
-              {!view ? <rect className="map-sweep" x={0} y={0} width={world.width * 0.22} height={world.height} fill="url(#sweepGrad)" opacity={0.16} aria-hidden="true" pointerEvents="none" /> : null}
+              <rect className="map-sweep" x={0} y={0} width={world.width * 0.22} height={world.height} fill="url(#sweepGrad)" opacity={0.16} aria-hidden="true" pointerEvents="none" />
             </svg>
           )}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              {legendFor()}
-              {view ? (
-                <button onClick={() => pickCountry(null)} className="btn-ghost text-[11px]">
-                  {ar ? 'العالم كله' : 'Whole world'}
-                </button>
-              ) : null}
-            </div>
+            {legendFor()}
             <div className="flex flex-wrap gap-1.5">
               <SourceChip source="NASA POWER" period="2001–2025" kind="reanalysis" href="https://power.larc.nasa.gov/" />
               <SourceChip source="Ember" period="2025" kind="reported" href="https://ember-energy.org/data/yearly-electricity-data/" />
@@ -410,47 +259,7 @@ export function MapPage() {
         </div>
 
         <aside className="space-y-4">
-          {parcel ? (
-            <div className="card">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-lg font-semibold">{ar ? 'قطعة أرض' : 'Land parcel'}</h2>
-                  <p className="muted text-xs" dir="ltr">{parcel.lat.toFixed(2)}, {parcel.lon.toFixed(2)}</p>
-                </div>
-                <button onClick={() => setParcel(null)} className="btn-ghost text-[11px]">
-                  {ar ? 'الدولة' : 'Country'}
-                </button>
-              </div>
-
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                <div><dt className="text-white/45">{ar ? 'الملاءمة' : 'score'}</dt><dd className="num font-semibold">{formatNumber(parcel.score, 1, lang)}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'المساحة' : 'area'}</dt><dd className="num">{formatNumber(parcel.area_km2, 0, lang)} km²</dd></div>
-                <div><dt className="text-white/45">{ar ? 'الإشعاع' : 'irradiance'}</dt><dd className="num">{formatNumber(parcel.ghi_daily, 2, lang)} kWh/m²/d</dd></div>
-                <div><dt className="text-white/45">{ar ? 'الريح ٥٠ م' : 'wind 50 m'}</dt><dd className="num">{typeof parcel.wind_ms === 'number' ? `${formatNumber(parcel.wind_ms, 2, lang)} m/s` : t('unavailable')}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'أقرب خط' : 'nearest line'}</dt><dd className="num">{parcel.grid_kv === null || parcel.grid_kv === undefined ? (ar ? 'غير معروف' : 'unknown') : `${formatNumber(parcel.grid_kv, 0, lang)} kV`} · {formatNumber(parcel.grid_km, 1, lang)} km</dd></div>
-                <div><dt className="text-white/45">{ar ? 'الطريق' : 'road'}</dt><dd className="num">{formatNumber(parcel.road_km, 1, lang)} km</dd></div>
-                <div className="col-span-2"><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num">{parcel.city_km === null ? t('unavailable') : `${formatNumber(parcel.city_km, 1, lang)} km`}</dd></div>
-              </dl>
-
-              {parcelTech && parcelOutcome ? (
-                <>
-                  <p className="mt-3 text-xs">
-                    <span className="text-white/45">{ar ? 'أنسب تقنية' : 'best technology'}: </span>
-                    <span className="font-semibold">{parcelTech === 'solar' ? t('score_solar') : t('score_wind')}</span>
-                  </p>
-                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                    <div><dt className="text-white/45">{ar ? 'التكلفة' : 'cost'}</dt><dd className="num font-semibold">{formatNumber(parcelOutcome.capexUsdM, 1, lang)} M$</dd></div>
-                    <div><dt className="text-white/45">LCOE</dt><dd className="num font-semibold">{formatNumber(parcelOutcome.lcoeUsdPerMwh, 1, lang)} $/MWh</dd></div>
-                    <div><dt className="text-white/45">{ar ? 'الطاقة' : 'energy'}</dt><dd className="num font-semibold">{formatNumber(parcelOutcome.annualGwh, 0, lang)} GWh</dd></div>
-                    <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل' : 'fuel'}</dt><dd className="num font-semibold">{formatNumber(parcelOutcome.barrelsYear / 1000, 1, lang)}k bbl</dd></div>
-                    <div className="col-span-2"><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة سنويًا' : 'avoided emissions a year'}</dt><dd className="num font-semibold text-leaf-300">{parcelOutcome.avoidedTYear === null ? t('unavailable') : `${formatNumber(parcelOutcome.avoidedTYear, 0, lang)} tCO₂`}</dd></div>
-                  </dl>
-                </>
-              ) : (
-                <p className="muted mt-3 text-xs">{t('unavailable')}</p>
-              )}
-            </div>
-          ) : selected ? (
+          {selected ? (
             <div className="card">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -547,7 +356,7 @@ export function MapPage() {
             return (
               <li key={s.iso}>
                 <button
-                  onClick={() => pickCountry(s)}
+                  onClick={() => { setSelected(s); setPoint(null) }}
                   className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/8 px-3 py-2 text-start text-xs hover:border-white/20"
                 >
                   <span className="flex items-center gap-2">
