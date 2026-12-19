@@ -1,0 +1,188 @@
+[
+ {
+  "name": "Cairo, EG",
+  "nasa": {
+   "sw": 5.7127,
+   "ws10": 4.04,
+   "ws50": 5.75,
+   "t2m": 21.82
+  },
+  "nasa_ms": 267,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1805.8287353515625,
+   "ghi": 2105.046875,
+   "dni": 2048.1640625,
+   "opta": 26,
+   "temp": 22.1875
+  },
+  "gsa_ms": 571
+ },
+ {
+  "name": "Reykjavik, IS",
+  "nasa": {
+   "sw": 2.2601,
+   "ws10": 5.25,
+   "ws50": 7.13,
+   "t2m": 4.58
+  },
+  "nasa_ms": 230,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "temp": 4.375
+  },
+  "gsa_ms": 600
+ },
+ {
+  "name": "Nairobi, KE",
+  "nasa": {
+   "sw": 5.8198,
+   "ws10": 4.25,
+   "ws50": 5.7,
+   "t2m": 20.1
+  },
+  "nasa_ms": 229,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1549.18115234375,
+   "ghi": 1937.1015625,
+   "dni": 1449.5390625,
+   "opta": -1,
+   "temp": 18.875
+  },
+  "gsa_ms": 635
+ },
+ {
+  "name": "Santiago, CL",
+  "nasa": {
+   "sw": 5.418,
+   "ws10": 2.74,
+   "ws50": 3.15,
+   "t2m": 15.29
+  },
+  "nasa_ms": 222,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1770.126220703125,
+   "ghi": 2014.78125,
+   "dni": 2306.390625,
+   "opta": 28,
+   "temp": 15.125
+  },
+  "gsa_ms": 619
+ },
+ {
+  "name": "Perth, AU",
+  "nasa": {
+   "sw": 5.537,
+   "ws10": 6.29,
+   "ws50": 7.55,
+   "t2m": 19.06
+  },
+  "nasa_ms": 196,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1762.979248046875,
+   "ghi": 1984.8203125,
+   "dni": 2380.4453125,
+   "opta": 28,
+   "temp": 18.75
+  },
+  "gsa_ms": 662
+ },
+ {
+  "name": "Tokyo, JP",
+  "nasa": {
+   "sw": 3.8873,
+   "ws10": 4.06,
+   "ws50": 5.88,
+   "t2m": 15.61
+  },
+  "nasa_ms": 207,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1372.810546875,
+   "ghi": 1432.25,
+   "dni": 1287.8359375,
+   "opta": 34,
+   "temp": 14.9375
+  },
+  "gsa_ms": 601
+ },
+ {
+  "name": "Anchorage, US",
+  "nasa": {
+   "sw": 2.5406,
+   "ws10": 2.76,
+   "ws50": 3.88,
+   "t2m": 1.86
+  },
+  "nasa_ms": 199,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1095.2554931640625,
+   "ghi": 970.171875,
+   "dni": 1078.296875,
+   "opta": 46,
+   "temp": 2.4375
+  },
+  "gsa_ms": 633
+ },
+ {
+  "name": "Ushuaia, AR",
+  "nasa": {
+   "sw": 2.6419,
+   "ws10": 6.74,
+   "ws50": 8.85,
+   "t2m": 3.52
+  },
+  "nasa_ms": 231,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 927.7608032226562,
+   "ghi": 955.328125,
+   "dni": 825.96875,
+   "opta": 42,
+   "temp": 3.125
+  },
+  "gsa_ms": 754
+ },
+ {
+  "name": "Singapore, SG",
+  "nasa": {
+   "sw": 4.5919,
+   "ws10": 2.8,
+   "ws50": 3.96,
+   "t2m": 27.05
+  },
+  "nasa_ms": 250,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1286.8853759765625,
+   "ghi": 1611.078125,
+   "dni": 881.28125,
+   "opta": 2,
+   "temp": 26.625
+  },
+  "gsa_ms": 345
+ },
+ {
+  "name": "Mumbai, IN",
+  "nasa": {
+   "sw": 5.2942,
+   "ws10": 3.59,
+   "ws50": 4.95,
+   "t2m": 26.77
+  },
+  "nasa_ms": 221,
+  "nasa_range": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "gsa": {
+   "pvout": 1593.4814453125,
+   "ghi": 1910.4296875,
+   "dni": 1418.0859375,
+   "opta": 22,
+   "temp": 26.75
+  },
+  "gsa_ms": 612
+ }
+]

@@ -1,0 +1,86 @@
+[
+ {
+  "id": "ABW",
+  "iso2Code": "AW",
+  "name": "Aruba",
+  "region": {
+   "id": "LCN",
+   "iso2code": "ZJ",
+   "value": "Latin America & Caribbean "
+  },
+  "adminregion": {
+   "id": "",
+   "iso2code": "",
+   "value": ""
+  },
+  "incomeLevel": {
+   "id": "HIC",
+   "iso2code": "XD",
+   "value": "High income"
+  },
+  "lendingType": {
+   "id": "LNX",
+   "iso2code": "XX",
+   "value": "Not classified"
+  },
+  "capitalCity": "Oranjestad",
+  "longitude": "-70.0167",
+  "latitude": "12.5167"
+ },
+ {
+  "id": "AFG",
+  "iso2Code": "AF",
+  "name": "Afghanistan",
+  "region": {
+   "id": "MEA",
+   "iso2code": "ZQ",
+   "value": "Middle East, North Africa, Afghanistan & Pakistan"
+  },
+  "adminregion": {
+   "id": "MNA",
+   "iso2code": "XQ",
+   "value": "Middle East, North Africa, Afghanistan & Pakistan (excluding high income)"
+  },
+  "incomeLevel": {
+   "id": "LIC",
+   "iso2code": "XM",
+   "value": "Low income"
+  },
+  "lendingType": {
+   "id": "IDX",
+   "iso2code": "XI",
+   "value": "IDA"
+  },
+  "capitalCity": "Kabul",
+  "longitude": "69.1761",
+  "latitude": "34.5228"
+ },
+ {
+  "id": "AGO",
+  "iso2Code": "AO",
+  "name": "Angola",
+  "region": {
+   "id": "SSF",
+   "iso2code": "ZG",
+   "value": "Sub-Saharan Africa "
+  },
+  "adminregion": {
+   "id": "SSA",
+   "iso2code": "ZF",
+   "value": "Sub-Saharan Africa (excluding high income)"
+  },
+  "incomeLevel": {
+   "id": "LMC",
+   "iso2code": "XN",
+   "value": "Lower middle income"
+  },
+  "lendingType": {
+   "id": "IBD",
+   "iso2code": "XF",
+   "value": "IBRD"
+  },
+  "capitalCity": "Luanda",
+  "longitude": "13.242",
+  "latitude": "-8.81155"
+ }
+]
