@@ -160,14 +160,22 @@ const windScore = (ms) => clamp((ms - 4.0) / (9.0 - 4.0) * 100, 0, 100)
 // Wind machine, identical to src/lib/wind.ts and to the scientific report: Vestas V112-3.0 MW,
 // 84 m hub, one-seventh power law shear, Rayleigh distribution. Global land average reproduces the
 // report's 0.251, which is the check that the two implementations agree.
-const TURBINE = { ratedMW: 3.0, hubM: 84, cutInMs: 3.0, ratedMs: 12.0, cutOutMs: 25.0, shear: 0.143 }
+const TURBINE = { ratedMW: 3.0, hubM: 84, cutInMs: 3.0, ratedMs: 11.0, cutOutMs: 25.0, shear: 0.143 }
+// published Vestas V112-3.0 MW curve (Open Energy Platform turbine library, ODbL 1.0), linear interpolation
+const POWER_CURVE = [[3.0,23],[3.5,68],[4.0,130],[4.5,206],[5.0,301],[5.5,418],[6.0,557],[6.5,720],[7.0,912],[7.5,1130],[8.0,1377],[8.5,1654],[9.0,1954],[9.5,2272],[10.0,2572],[10.5,2808],[11.0,3000]]
 function powerKW(v) {
-  const { ratedMW, cutInMs, ratedMs, cutOutMs } = TURBINE
+  const { cutInMs, cutOutMs } = TURBINE
   if (v < cutInMs || v >= cutOutMs) return 0
-  const r = ratedMW * 1000
-  if (v >= ratedMs) return r
-  const x = (v - cutInMs) / (ratedMs - cutInMs)
-  return r * x * x * x
+  const last = POWER_CURVE[POWER_CURVE.length - 1]
+  if (v >= last[0]) return last[1]
+  for (let i = 1; i < POWER_CURVE.length; i++) {
+    const [v1, p1] = POWER_CURVE[i]
+    if (v <= v1) {
+      const [v0, p0] = POWER_CURVE[i - 1]
+      return p0 + ((p1 - p0) * (v - v0)) / (v1 - v0)
+    }
+  }
+  return 0
 }
 const rayleigh = (v, mean) => (mean <= 0 ? 0 : (Math.PI / 2) * (v / (mean * mean)) * Math.exp((-Math.PI / 4) * (v / mean) ** 2))
 function capacityFactor(mean50) {

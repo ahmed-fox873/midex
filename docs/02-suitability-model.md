@@ -64,17 +64,22 @@ the conventional mid-point for a modern utility plant and the page states it. Wh
 layers are integrated, their simulated PVOUT replaces this estimate for covered points and is labelled
 simulated, not measured.
 
-**Wind.** Modelled with a named machine, identical in `src/lib/wind.ts`, `scripts/precompute.mjs` and
-the scientific report, so the three can never drift apart:
+**Wind.** Modelled with a named machine and its published power curve, identical in `src/lib/wind.ts`,
+`scripts/precompute.mjs` and the scientific report:
 
 - machine: **Vestas V112-3.0 MW**, rated 3.0 MW, rotor 112 m, hub height **84 m**;
-- cut-in 3.0 m/s, rated 12.0 m/s, cut-out 25.0 m/s, cubic ramp between cut-in and rated;
+- **published power curve**, tabulated: 3.0 m/s 23 kW, 4.0 130, 5.0 301, 6.0 557, 7.0 912, 8.0 1,377,
+  9.0 1,954, 10.0 2,572, 11.0 3,000 kW (full table in `src/lib/wind.ts`), linear interpolation between
+  points, zero below cut-in 3 m/s and above cut-out 25 m/s. Source: Open Energy Platform turbine library
+  (ODbL 1.0), retrieved 19 December 2026;
 - shear from 50 m to 84 m with the one-seventh power law, exponent 0.143;
-- Rayleigh wind speed distribution at the sheared mean, integrated 0 to 40 m/s at 0.1 m/s steps.
+- Rayleigh distribution at the sheared mean, integrated 0 to 40 m/s at 0.05 m/s steps.
 
-Validation against the report: over 129,579 covered land cells the model gives a global land-average
-capacity factor of **0.252**, and the report's V112-3.0 MW figure is **0.251**. The same grid at a 100 m hub
-gives 0.264, which is why the hub height is stated rather than assumed silently.
+A cubic ramp from cut-in to rated is **not** an acceptable substitute: at 6 m/s the published curve gives
+557 kW where a cubic ramp gives about 114 kW, a factor of five, and it halves the capacity factor.
+
+Validation: over 54,931 land cells (area weighted, ocean excluded) the model gives a land-average capacity
+factor of **0.243 at an 84 m hub** and 0.255 at 100 m; the report's V112 figures are 0.245 and 0.251.
 
 ## 6. Country aggregation
 
@@ -123,6 +128,15 @@ of writing) and the climatology range (2001 to 2025). When anchors or the wind m
 changes, and the old rows stay for comparison.
 
 ## 9. Validation checks run on 19 December 2026
+
+**Two defects found and fixed in the wind model.** The first version of this model used a cubic ramp from
+cut-in to rated instead of the published curve, and the validation harness averaged capacity factors over
+every cached grid cell including ocean cells, where wind is stronger. The two errors nearly cancelled: the
+cubic ramp alone gives about 0.11 over land, the ocean contamination alone lifts the mean to about 0.25, and
+together they produced 0.252, which looked like agreement with the report but was not. The model now
+interpolates the published curve and the harness filters to land and weights by cell area, giving 0.243 at
+84 m. An independent reimplementation of the same specification gives 0.245, which is the agreement that
+matters.
 
 **Land area.** The country join is a point-in-polygon test of each 1 degree cell centroid against the
 Natural Earth 110m polygon. Its implied land area is compared with the World Bank surface area indicator

@@ -9,14 +9,22 @@ import { join, dirname } from 'node:path'
 const ROOT = join(dirname(new URL(import.meta.url).pathname), '..')
 const CACHE = join(ROOT, '.cache')
 
-const TURBINE = { ratedMW: 3.0, hubM: 84, cutInMs: 3.0, ratedMs: 12.0, cutOutMs: 25.0, shear: 0.143 }
+const TURBINE = { ratedMW: 3.0, hubM: 84, cutInMs: 3.0, ratedMs: 11.0, cutOutMs: 25.0, shear: 0.143 }
+// published Vestas V112-3.0 MW curve (Open Energy Platform turbine library, ODbL 1.0), linear interpolation
+const POWER_CURVE = [[3.0,23],[3.5,68],[4.0,130],[4.5,206],[5.0,301],[5.5,418],[6.0,557],[6.5,720],[7.0,912],[7.5,1130],[8.0,1377],[8.5,1654],[9.0,1954],[9.5,2272],[10.0,2572],[10.5,2808],[11.0,3000]]
 function powerKW(v) {
-  const { ratedMW, cutInMs, ratedMs, cutOutMs } = TURBINE
+  const { cutInMs, cutOutMs } = TURBINE
   if (v < cutInMs || v >= cutOutMs) return 0
-  const r = ratedMW * 1000
-  if (v >= ratedMs) return r
-  const x = (v - cutInMs) / (ratedMs - cutInMs)
-  return r * x * x * x
+  const last = POWER_CURVE[POWER_CURVE.length - 1]
+  if (v >= last[0]) return last[1]
+  for (let i = 1; i < POWER_CURVE.length; i++) {
+    const [v1, p1] = POWER_CURVE[i]
+    if (v <= v1) {
+      const [v0, p0] = POWER_CURVE[i - 1]
+      return p0 + ((p1 - p0) * (v - v0)) / (v1 - v0)
+    }
+  }
+  return 0
 }
 const rayleigh = (v, mean) => (mean <= 0 ? 0 : (Math.PI / 2) * (v / (mean * mean)) * Math.exp((-Math.PI / 4) * (v / mean) ** 2))
 function capacityFactor(mean50, shear = TURBINE.shear) {
@@ -141,18 +149,30 @@ for (const iso of CHECK) {
   console.log(`${iso} ${String(n).padStart(5)} ${String(Math.round(area)).padStart(12)} ${String(pub ? Math.round(pub) : '?').padStart(15)} ${pub ? (area / pub).toFixed(2) : '-'}`)
 }
 
-// land-average wind capacity factor over the covered cells
-let sum = 0
-for (const c of windCells) sum += capacityFactor(c.v)
-console.log(`\nwind CF, V112-3.0 MW at ${TURBINE.hubM} m hub, shear ${TURBINE.shear}: mean over ${windCells.length} covered land cells = ${(sum / windCells.length).toFixed(3)}`)
-for (const hub of [84, 100]) {
-  const shear = TURBINE.shear
-  let s = 0
-  for (const c of windCells) {
-    const h = c.v * (hub / 50) ** shear
-    let n2 = 0, d2 = 0
-    for (let v = 0; v <= 40; v += 0.1) { const f = rayleigh(v, h); n2 += powerKW(v) * f; d2 += TURBINE.ratedMW * 1000 * f }
-    s += d2 === 0 ? 0 : n2 / d2
+// land-average wind capacity factor over the covered cells.
+// Cells are filtered to land with the same point in polygon join and weighted by cell area, because a plain
+// mean over the raw grid silently includes ocean cells, and ocean wind is stronger than land wind.
+const isLand = (lon, lat) => {
+  for (const [iso, geom] of byIso) {
+    if (iso === 'ATA') continue
+    if (inCountry(lon, lat, iso)) return true
   }
-  console.log(`  at ${hub} m hub: ${(s / windCells.length).toFixed(3)}`)
+  return false
 }
+const landCells = windCells.filter((c) => isLand(c.lon, c.lat))
+console.log(`\nwind cells: ${windCells.length} cached, ${landCells.length} on land`)
+for (const hub of [84, 100]) {
+  let num = 0, den = 0
+  for (const c of landCells) {
+    const h = c.v * (hub / 50) ** TURBINE.shear
+    let n2 = 0, d2 = 0
+    for (let v = 0; v <= 40; v += 0.05) { const f = rayleigh(v, h); n2 += powerKW(v) * f; d2 += TURBINE.ratedMW * 1000 * f }
+    const cf = d2 === 0 ? 0 : n2 / d2
+    const area = 111.32 ** 2 * Math.cos((c.lat * Math.PI) / 180)
+    num += cf * area
+    den += area
+  }
+  console.log(`  area-weighted land mean CF at ${hub} m hub: ${(num / den).toFixed(3)}`)
+}
+const meanWind = landCells.reduce((s2, c) => s2 + c.v, 0) / landCells.length
+console.log(`  mean 50 m wind over land cells: ${meanWind.toFixed(2)} m/s`)
