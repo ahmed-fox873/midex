@@ -254,6 +254,23 @@ def stage_extract(iso3):
     json.dump(data, open(stage_path(iso3), 'w'))
     return None
 
+def wind_cells(minLon, minLat, maxLon, maxLat):
+    """50 m wind speed at 0.5 x 0.625 degrees from the cached NASA POWER grid, so a parcel
+    carries its own wind instead of inheriting the country average.
+    NASA POWER writes these coordinates as [lat, lon, elevation], not [lon, lat]."""
+    cells = []
+    for la in range(int(math.floor(minLat / 10) * 10), int(maxLat) + 1, 10):
+        for lo in range(int(math.floor(minLon / 10) * 10), int(maxLon) + 1, 10):
+            path = os.path.join(CACHE, f'nasa-ws50-{la},{lo}.json')
+            if not os.path.exists(path):
+                continue
+            for f in json.load(open(path)).get('features', []):
+                clat, clon = f['geometry']['coordinates'][0], f['geometry']['coordinates'][1]
+                v = f['properties']['parameter'].get('WS50M', {}).get('ANN')
+                if isinstance(v, (int, float)) and v > -900:
+                    cells.append((clon, clat, v))
+    return cells
+
 def build(iso3, deadline):
     meta = country_meta(iso3)
     if not meta:
@@ -424,6 +441,15 @@ def build(iso3, deadline):
                 'road_km': r_km, 'city_km': c_km, 'penalty': penalty, 'score': score,
             })
     blocks.sort(key=lambda b: -b['score'])
+    wcells = wind_cells(minLon, minLat, maxLon, maxLat)
+    if wcells:
+        for b in blocks:
+            best = None
+            for wl, wt, wv in wcells:
+                d = (wl - b['lon']) ** 2 + (wt - b['lat']) ** 2
+                if best is None or d < best[0]:
+                    best = (d, wv)
+            b['wind_ms'] = best[1]
     land_cells = sum(1 for j in range(H) for i in range(W) if px_land[i, j])
     ok_cells = sum(1 for j in range(H) for i in range(W) if ok[j][i])
 
