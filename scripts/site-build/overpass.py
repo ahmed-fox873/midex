@@ -42,16 +42,25 @@ def query_for(bbox):
     return '[out:json][timeout:110];(' + ''.join(parts) + ');out geom;'
 
 def fetch(bbox, retries=2):
+    """One tile. A body that arrives truncated is retried, and reported as 'truncated' so the caller
+    can split the tile instead of giving up on the country."""
     body = urllib.parse.urlencode({'data': query_for(bbox)}).encode()
     last = None
-    for attempt in range(retries + 1):
+    for _ in range(retries + 1):
+        raw = None
         try:
             req = urllib.request.Request(ENDPOINT, data=body, headers={'User-Agent': UA})
-            with urllib.request.urlopen(req, timeout=115) as r:
-                return json.loads(r.read().decode()), None
+            with urllib.request.urlopen(req, timeout=110) as r:
+                raw = r.read().decode()
         except Exception as e:
             last = str(e)
             time.sleep(3)
+            continue
+        try:
+            return json.loads(raw), None
+        except json.JSONDecodeError:
+            last = f'truncated response ({len(raw)} bytes)'
+            time.sleep(2)
     return None, last
 
 def volts(tag):
@@ -109,6 +118,18 @@ def parse(payload):
             excl.append({'kind': kind, 'rings': [[(round(x, 3), round(y, 3)) for x, y in coords]]})
     return excl, grid, roads, cities
 
+def _span(t):
+    return max(t[2] - t[0], t[3] - t[1])
+
+def _dense_path(cache_key, t, cache_dir):
+    return os.path.join(cache_dir, f"{cache_key or 'tile'}-dense-{round(t[0],2)}_{round(t[1],2)}")
+
+def _dense(cache_key, t, cache_dir):
+    return os.path.exists(_dense_path(cache_key, t, cache_dir))
+
+def mark_dense(cache_key, t, cache_dir):
+    open(_dense_path(cache_key, t, cache_dir), 'w').write('1')
+
 def tiles_for(bbox, tile_deg):
     minLon, minLat, maxLon, maxLat = bbox
     tiles = []
@@ -136,14 +157,34 @@ def extract(bbox, tile_deg=6.0, cache_key=None, budget_s=None, cache_dir=None):
     for t in tiles_for(bbox, tile_deg):
         name = f"{cache_key or 'tile'}-{round(t[0],2)}_{round(t[1],2)}.json"
         path = os.path.join(cache_dir, name)
+        part = None
         if os.path.exists(path):
-            with open(path) as fh:
-                part = json.load(fh)
-        else:
+            try:
+                with open(path) as fh:
+                    part = json.load(fh)
+            except json.JSONDecodeError:
+                # a tile file left half-written by an interrupted run: drop it and fetch again
+                os.remove(path)
+                part = None
+
+        if part is None and _span(t) > 2.5 and _dense(cache_key, t, cache_dir):
+            # known to come back too large to parse; fetch its quarters instead
+            sub, sub_failed = extract(t, tile_deg=tile_deg / 2, cache_key=cache_key, budget_s=None, cache_dir=cache_dir)
+            failed.extend(sub_failed)
+            excl += sub['excl']; grid += sub['grid']; roads += sub['roads']; cities += sub['cities']
+            continue
+
+        if part is None:
             if budget_s is not None and time.time() - started > budget_s:
                 failed.append({'tile': t, 'error': 'not fetched yet (budget)'})
                 continue
             payload, err = fetch(t)
+            if err and 'truncated' in str(err) and _span(t) > 2.5:
+                mark_dense(cache_key, t, cache_dir)
+                sub, sub_failed = extract(t, tile_deg=tile_deg / 2, cache_key=cache_key, budget_s=None, cache_dir=cache_dir)
+                failed.extend(sub_failed)
+                excl += sub['excl']; grid += sub['grid']; roads += sub['roads']; cities += sub['cities']
+                continue
             if err:
                 failed.append({'tile': t, 'error': err})
                 continue
@@ -151,5 +192,6 @@ def extract(bbox, tile_deg=6.0, cache_key=None, budget_s=None, cache_dir=None):
             part = {'excl': e, 'grid': g, 'roads': r, 'cities': c}
             with open(path, 'w') as fh:
                 json.dump(part, fh)
+
         excl += part['excl']; grid += part['grid']; roads += part['roads']; cities += part['cities']
     return {'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities}, failed
