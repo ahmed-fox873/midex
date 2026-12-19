@@ -9,6 +9,7 @@ type Sites = {
   meta: { country: string; grid_km: number; generated_at: string; constraints: string[] }
   coverage: { land_cells: number; suitable_cells: number; share: number | null }
   outline: { path: string | null; width: number; height: number }
+  bbox: [number, number, number, number]
   blocks: Block[]
   block_total: number
 }
@@ -32,7 +33,15 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
 
   if (missing || !data) return null
 
-  const top = data.blocks.slice(0, 10)
+  // one site per half-degree bin, so the list shows different parts of the country rather than
+  // ten neighbouring blocks that share the same one-degree irradiance value
+  const seen = new Set<string>()
+  const top = data.blocks.filter((b) => {
+    const key = `${Math.round(b.lat * 2)}:${Math.round(b.lon * 2)}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).slice(0, 10)
   const project = (lon: number, lat: number) => ({
     x: ((lon + 180) / 360) * data.outline.width,
     y: ((90 - lat) / 180) * data.outline.height,
@@ -59,11 +68,16 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
 
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
-            <svg viewBox={`0 0 ${data.outline.width} ${data.outline.height}`} className="w-full" role="img" aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate sites'}>
+            <svg
+              viewBox={`${((data.bbox[0] + 180) / 360) * data.outline.width - 8} ${((90 - data.bbox[3]) / 180) * data.outline.height - 8} ${((data.bbox[2] - data.bbox[0]) / 360) * data.outline.width + 16} ${((data.bbox[3] - data.bbox[1]) / 180) * data.outline.height + 16}`}
+              className="w-full"
+              role="img"
+              aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate sites'}
+            >
               <path d={data.outline.path} fill="#12301f" stroke="rgba(255,255,255,.18)" strokeWidth="0.6" />
               {top.map((b, i) => {
                 const p = project(b.lon, b.lat)
-                return <circle key={i} cx={p.x} cy={p.y} r={1.6} fill="#34d399" opacity={0.85} />
+                return <circle key={i} cx={p.x} cy={p.y} r={2.2} fill="#34d399" opacity={0.9} />
               })}
             </svg>
           </div>

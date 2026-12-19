@@ -226,6 +226,7 @@ payload = {
     },
     'coverage': {'land_cells': land_cells, 'suitable_cells': ok_cells, 'share': round(ok_cells / land_cells * 100, 1) if land_cells else None},
     'outline': {'path': egypt_shape['d'] if egypt_shape else None, 'width': world['width'], 'height': world['height']},
+    'bbox': [BBOX[0], BBOX[1], BBOX[2], BBOX[3]],
     'blocks': blocks[:400],
     'block_total': len(blocks),
     'parcels': parcels[:20],
