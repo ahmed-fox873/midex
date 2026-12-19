@@ -60,6 +60,16 @@ function inPolygon(pt, geom) {
   }
   return false
 }
+// Territory decisions, made openly and recorded in docs/02:
+//  - Morocco: Western Sahara is a separate feature in Natural Earth but Morocco's own ring covers it, so the
+//    point test subtracts Western Sahara. Western Sahara is not ranked as part of Morocco.
+//  - France: Natural Earth folds French Guiana into France. Only the metropolitan parts are kept.
+const EXCLUDE_TERRITORIES = { MAR: ['ESH'] }
+// Morocco's 110m ring also reaches south of the internationally recognised border at 27.67N, into Western
+// Sahara, without overlapping the Western Sahara feature. A latitude cut is the honest fix.
+const LAT_CUT = { MAR: 27.67 }
+const PART_FILTER = { FRA: (b) => b.minLon > -10 && b.minLat > 40 }
+
 function bboxOf(geom) {
   let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90
   const walk = (c) => {
@@ -97,7 +107,34 @@ async function loadPolygons() {
     if (!iso) continue
     map.set(String(iso).toUpperCase(), { geometry: f.geometry, name: p.ADMIN, bbox: bboxOf(f.geometry) })
   }
+  // apply the territory decisions
+  for (const [iso, excludeFrom] of Object.entries(EXCLUDE_TERRITORIES)) {
+    const entry = map.get(iso)
+    if (!entry) continue
+    entry.exclude = excludeFrom.map((e) => map.get(e)?.geometry).filter(Boolean)
+  }
+  for (const [iso, cut] of Object.entries(LAT_CUT)) {
+    const entry = map.get(iso)
+    if (entry) entry.latCut = cut
+  }
+  for (const [iso, keep] of Object.entries(PART_FILTER)) {
+    const entry = map.get(iso)
+    if (!entry || entry.geometry.type !== 'MultiPolygon') continue
+    const parts = entry.geometry.coordinates.filter((poly) => keep(bboxOf({ type: 'Polygon', coordinates: poly })))
+    if (parts.length) {
+      entry.geometry = { type: 'MultiPolygon', coordinates: parts }
+      entry.bbox = bboxOf(entry.geometry)
+    }
+  }
   return map
+}
+
+/** Country membership including the recorded territory decisions. */
+function inCountry(lon, lat, entry) {
+  if (entry.latCut !== undefined && lat < entry.latCut) return false
+  if (!inPolygon([lon, lat], entry.geometry)) return false
+  if (entry.exclude?.some((g) => inPolygon([lon, lat], g))) return false
+  return true
 }
 
 function nasaRegional(param, b) {
@@ -203,7 +240,7 @@ async function buildGrid(countries, polygons) {
       for (const [iso3, poly] of wanted) {
         const { bbox } = poly
         if (cell.lon < bbox.minLon || cell.lon > bbox.maxLon || cell.lat < bbox.minLat || cell.lat > bbox.maxLat) continue
-        if (!inPolygon([cell.lon, cell.lat], poly.geometry)) continue
+        if (!inCountry(cell.lon, cell.lat, poly)) continue
         const list = byCountry.get(iso3) ?? []
         list.push(cell)
         byCountry.set(iso3, list)

@@ -141,6 +141,28 @@ export function Methodology() {
       </section>
 
       <section className="mt-10">
+        <Panel title={lang === 'ar' ? 'قرارات الحدود الإقليمية' : 'Territory decisions'}>
+          <div className="muted space-y-2 text-sm leading-relaxed">
+            <p>
+              {lang === 'ar'
+                ? 'المغرب: تُستبعد الصحراء الغربية من ترتيب المغرب. حدود المغرب في بيانات Natural Earth تمتد جنوب خط 27.67 شمالًا داخل الصحراء الغربية، فكانت المساحة المحسوبة أكبر من المنشورة بنسبة 27٪. نقصّ عند خط 27.67، ولا تُحسب الصحراء الغربية جزءًا من المغرب.'
+                : 'Morocco: Western Sahara is excluded from Morocco\'s ranking. The Natural Earth Morocco ring reaches south of 27.67N into Western Sahara, which made the implied area 27% too large. The join cuts at 27.67N, and Western Sahara is not counted as part of Morocco.'}
+            </p>
+            <p>
+              {lang === 'ar'
+                ? 'فرنسا: تُرتَّب فرنسا الحضرية فقط. Natural Earth تضم غويانا الفرنسية إلى فرنسا كجزء منفصل، وهذا الجزء يُستبعد، فتصبح المساحة المحسوبة 578,227 كم² مقابل 606,410 منشورة، أي نسبة 0.95.'
+                : 'France: metropolitan France only. Natural Earth folds French Guiana into the France feature as a separate part; that part is dropped, leaving 578,227 km2 against 606,410 published, a ratio of 0.95.'}
+            </p>
+            <p className="text-white/45">
+              {lang === 'ar'
+                ? 'الفحص نفسه يُعاد على مصر وتركيا والجزائر وكينيا وألمانيا والهند وإسبانيا وليبيا والسعودية وإيطاليا، وكلها بين 0.89 و1.08، وهو المدى المتوقع لشبكة بدرجة واحدة. التفاصيل في مستند المنهجية داخل المستودع.'
+                : 'The same check runs on Egypt, Turkey, Algeria, Kenya, Germany, India, Spain, Libya, Saudi Arabia and Italy, all between 0.89 and 1.08, which is the range a 1 degree grid gives. The detail lives in the model document in the repository.'}
+            </p>
+          </div>
+        </Panel>
+      </section>
+
+      <section className="mt-10">
         <h2 className="text-xl font-semibold">{t('sources')}</h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[760px] border-separate border-spacing-y-2 text-sm">

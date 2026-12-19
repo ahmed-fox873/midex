@@ -67,6 +67,32 @@ for (const f of geo.features) {
 }
 console.log('polygons crossing the antimeridian:', crossing.length ? crossing.join(', ') : 'none')
 
+// same territory decisions as the pipeline: Morocco excludes Western Sahara, France keeps only metropolitan parts
+const bboxOfGeom = (geom) => {
+  let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90
+  const walk = (c) => { if (typeof c[0] === 'number') { minLon = Math.min(minLon, c[0]); maxLon = Math.max(maxLon, c[0]); minLat = Math.min(minLat, c[1]); maxLat = Math.max(maxLat, c[1]) } else c.forEach(walk) }
+  walk(geom.coordinates)
+  return { minLon, maxLon, minLat, maxLat }
+}
+const inCountry = (lon, lat, iso) => {
+  const geom = byIso.get(iso)
+  if (!geom) return false
+  if (!inPolygon([lon, lat], geom)) return false
+  if (iso === 'MAR') { if (lat < 27.67) return false; if (byIso.get('ESH') && inPolygon([lon, lat], byIso.get('ESH'))) return false }
+  return true
+}
+// France: keep metropolitan parts only
+{
+  const fra = byIso.get('FRA')
+  if (fra && fra.type === 'MultiPolygon') {
+    const parts = fra.coordinates.filter((poly) => {
+      const b = bboxOfGeom({ type: 'Polygon', coordinates: poly })
+      return b.minLon > -10 && b.minLat > 40
+    })
+    if (parts.length) byIso.set('FRA', { type: 'MultiPolygon', coordinates: parts })
+  }
+}
+
 // all cached solar tiles
 const solarTiles = readdirSync(CACHE).filter((f) => f.startsWith('nasa-sw-'))
 const cells = []
@@ -108,7 +134,7 @@ for (const iso of CHECK) {
   if (!geom) { console.log(iso, 'no polygon'); continue }
   let area = 0, n = 0
   for (const c of cells) {
-    if (!inPolygon([c.lon, c.lat], geom)) continue
+    if (!inCountry(c.lon, c.lat, iso)) continue
     area += 111.32 ** 2 * Math.cos((c.lat * Math.PI) / 180); n++
   }
   const pub = published.get(iso)

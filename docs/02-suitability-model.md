@@ -149,6 +149,18 @@ when part of it is sea. Two outliers have known causes and are not join errors: 
 inclusion), and France's includes overseas departments. Both need an explicit decision before any ranking
 uses them.
 
+**Territory decisions, recorded openly.** Two boundaries needed an explicit choice, and both are applied in
+`scripts/precompute.mjs` and re-checked in `scripts/verify-model.mjs`:
+
+- **Morocco excludes Western Sahara.** Natural Earth's Morocco ring reaches south of the internationally
+  recognised border at 27.67N without overlapping its separate Western Sahara feature, which inflated the
+  implied area by 27% (568,628 km2 against 446,550). The join now cuts at 27.67N. After the cut the implied
+  area is 377,686 km2, a ratio of 0.85, in line with the other countries. Western Sahara is not ranked as
+  part of Morocco.
+- **France is metropolitan France only.** Natural Earth folds French Guiana into the France feature as a
+  separate polygon part. That part is dropped, so the implied area moves from 652,388 to 578,227 km2 against
+  606,410 published, a ratio of 0.95. The overseas departments would be listed separately if they were ranked.
+
 **Antimeridian.** The report's Fiji finding does not reproduce in the Natural Earth 110m dataset: the only
 feature whose outer ring spans more than 180 degrees of longitude is Antarctica. The point-in-polygon test
 still handles the case by testing lon, lon+360 and lon-360, so a future switch to a higher resolution
