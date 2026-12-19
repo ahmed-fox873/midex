@@ -77,7 +77,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               <path d={data.outline.path} fill="#12301f" stroke="rgba(255,255,255,.18)" strokeWidth="0.6" />
               {top.map((b, i) => {
                 const p = project(b.lon, b.lat)
-                return <circle key={i} cx={p.x} cy={p.y} r={2.2} fill="#34d399" opacity={0.9} />
+                return <circle key={i} cx={p.x} cy={p.y} r={1.1} fill="#34d399" opacity={0.75} />
               })}
             </svg>
           </div>
