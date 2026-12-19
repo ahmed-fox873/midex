@@ -56,6 +56,8 @@ for (const f of geo.features) {
     wind: s?.wind?.best_quartile_score ?? null,
     solar_cells: s?.solar?.cells ?? 0,
     solar_insolation: s?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
+    solar_cf: s?.solar?.cf_top_quartile ?? null,
+    wind_cf: s?.wind?.cf_top_quartile ?? null,
     wind_cells: s?.wind?.cells ?? 0,
   })
 }
@@ -71,6 +73,28 @@ console.log(`world.json: ${shapes.length} shapes, ${(JSON.stringify(shapes).leng
 
 // a compact summary so the home page does not download the whole carbon and map datasets
 const carbon = JSON.parse(readFileSync(join(OUT, 'carbon.json'), 'utf8'))
+
+// second pass: hydro is attached now that the Ember mix is loaded, and the recommendation is decided here,
+// once, so the map and the country page cannot disagree about which technology a place is best for.
+for (const s of shapes) {
+  s.hydro_share = carbon.countries[s.iso]?.mix?.Hydro ?? null
+  s.carbon_intensity = carbon.countries[s.iso]?.intensity ?? null
+  s.carbon_year = carbon.countries[s.iso]?.latest_year ?? null
+  const solar = s.solar, wind = s.wind
+  s.best = s.hydro_share !== null && s.hydro_share >= 20
+    ? 'hydro'
+    : solar === null && wind === null ? null
+    : (solar ?? -1) >= (wind ?? -1) ? 'solar' : 'wind'
+  s.best_score = s.best === 'hydro' ? s.hydro_share : s.best === 'solar' ? solar : s.best === 'wind' ? wind : null
+}
+writeFileSync(join(OUT, 'world.json'), JSON.stringify({
+  width: W, height: H,
+  meta: {
+    source: 'Natural Earth 110m, public domain',
+    scores: { method_version: scores.meta.method_version, grid_date: scores.meta.grid_date, generated_at: scores.meta.generated_at },
+  },
+  shapes,
+}))
 const rank = (tech) => shapes
   .filter((s) => s.rankable && (tech === 'solar' ? s.solar_cells : s.wind_cells) >= 16 && (tech === 'solar' ? s.solar : s.wind) !== null)
   .sort((a, b) => {

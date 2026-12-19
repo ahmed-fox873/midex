@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../lib/data'
-import { IRENA_2025, OPEX_2023, defaultWacc, lcoe, lifetimeCost, type CostInputs } from '../lib/cost'
+import { defaultWacc } from '../lib/cost'
+import { plantOutcome } from '../lib/plant'
 import { SourceChip } from './Provenance'
 
 /** Lifecycle emissions of the plant itself, IPCC AR5 Annex III medians in gCO2eq/kWh.
@@ -49,28 +50,15 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
     )
   }
 
-  const inputs: CostInputs = {
-    capexUsdPerKw: IRENA_2025.solar_pv.capexUsdPerKw,
-    opexUsdPerKwYear: isOecd ? OPEX_2023.solar_oecd : OPEX_2023.solar_non_oecd,
+  const outcome = plantOutcome({
+    tech: 'solar',
+    capacityMw,
     capacityFactor: cf,
-    waccReal: defaultWacc(place.iso3),
-    lifetimeYears: 25,
-  }
-
-  const lcoeUsdPerMwh = lcoe(inputs) * 1000
-  const annualGwh = (capacityMw * 1000 * cf * 8760) / 1_000_000
-  const lifetimeGwh = annualGwh * inputs.lifetimeYears
-  const capexUsdM = (capacityMw * 1000 * inputs.capexUsdPerKw) / 1e6
-  const totalCostUsdM = lifetimeCost(inputs, capacityMw) / 1e6
-
-  const thermalGwh = annualGwh / FOSSIL_EFFICIENCY
-  const toeYear = thermalGwh * TOE_PER_GWH_THERMAL
-  const barrelsYear = toeYear * BARRELS_PER_TOE
-
-  const avoidedTYear = place.gridIntensity !== null && place.gridIntensity > LIFECYCLE_SOLAR
-    ? annualGwh * 1_000_000 * ((place.gridIntensity - LIFECYCLE_SOLAR) / 1_000_000)
-    : null
-  const avoidedLifetime = avoidedTYear === null ? null : avoidedTYear * inputs.lifetimeYears
+    iso3: place.iso3,
+    gridIntensity: place.gridIntensity,
+  })
+  if (!outcome) return null
+  const { inputs, lcoeUsdPerMwh, annualGwh, lifetimeGwh, capexUsdM, totalCostUsdM, toeYear, barrelsYear, avoidedTYear, avoidedLifetime } = outcome
 
   const card = 'card'
   const big = 'num text-2xl sm:text-3xl font-bold'
