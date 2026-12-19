@@ -1,0 +1,131 @@
+"""Fetch the features the site screening needs straight from OpenStreetMap's Overpass API.
+
+Why not the country PBF: Gulf states and some others ship 200 MB+ extracts that take longer to
+scan than a run allows, while the features actually needed are a few MB. Overpass returns geometry
+inline, so no local OSM toolchain is involved.
+"""
+import json, time, urllib.parse, urllib.request
+
+UA = 'MidexSitingResearch/1.0 (land screening; contact ahissen617@gmail.com)'
+ENDPOINT = 'https://overpass-api.de/api/interpreter'
+
+AREA_TAGS = [
+    ('natural', 'water'), ('natural', 'wetland'), ('landuse', 'reservoir'),
+    ('landuse', 'residential'), ('landuse', 'industrial'), ('landuse', 'commercial'),
+    ('landuse', 'retail'), ('landuse', 'landfill'), ('landuse', 'quarry'),
+    ('landuse', 'farmland'), ('landuse', 'orchard'), ('landuse', 'vineyard'),
+    ('landuse', 'meadow'), ('landuse', 'grass'),
+    ('boundary', 'protected_area'), ('boundary', 'national_park'),
+    ('leisure', 'nature_reserve'), ('aeroway', 'aerodrome'),
+]
+KIND = {
+    ('natural', 'water'): 'water', ('natural', 'wetland'): 'water', ('landuse', 'reservoir'): 'water',
+    ('landuse', 'residential'): 'urban', ('landuse', 'industrial'): 'urban', ('landuse', 'commercial'): 'urban',
+    ('landuse', 'retail'): 'urban', ('landuse', 'landfill'): 'urban', ('landuse', 'quarry'): 'excluded',
+    ('landuse', 'farmland'): 'farmland', ('landuse', 'orchard'): 'farmland', ('landuse', 'vineyard'): 'farmland',
+    ('landuse', 'meadow'): 'farmland', ('landuse', 'grass'): 'farmland',
+    ('boundary', 'protected_area'): 'protected', ('boundary', 'national_park'): 'protected',
+    ('leisure', 'nature_reserve'): 'protected', ('aeroway', 'aerodrome'): 'excluded',
+}
+
+def query_for(bbox):
+    s, w, n, e = bbox[1], bbox[0], bbox[3], bbox[2]
+    box = f'{s},{w},{n},{e}'
+    parts = [
+        f'way["power"~"^(line|minor_line|cable|substation)$"]({box});',
+        f'node["power"="substation"]({box});',
+        f'way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]({box});',
+        f'node["place"~"^(city|town)$"]({box});',
+    ]
+    for k, v in AREA_TAGS:
+        parts.append(f'way["{k}"="{v}"]({box});')
+    return '[out:json][timeout:110];(' + ''.join(parts) + ');out geom;'
+
+def fetch(bbox, retries=2):
+    body = urllib.parse.urlencode({'data': query_for(bbox)}).encode()
+    last = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(ENDPOINT, data=body, headers={'User-Agent': UA})
+            with urllib.request.urlopen(req, timeout=115) as r:
+                return json.loads(r.read().decode()), None
+        except Exception as e:
+            last = str(e)
+            time.sleep(3)
+    return None, last
+
+def volts(tag):
+    if not tag:
+        return None
+    best = None
+    for part in str(tag).replace(',', ';').split(';'):
+        part = part.strip()
+        if part.isdigit():
+            v = int(part)
+            if v > 1000 and (best is None or v > best):
+                best = v
+    return best
+
+def densify(coords, step=0.03):
+    out = []
+    for (lon1, lat1), (lon2, lat2) in zip(coords, coords[1:]):
+        d = max(abs(lon2 - lon1), abs(lat2 - lat1))
+        n = max(1, int(d / step))
+        for k in range(n):
+            out.append((round(lon1 + (lon2 - lon1) * k / n, 3), round(lat1 + (lat2 - lat1) * k / n, 3)))
+    if coords:
+        out.append((round(coords[-1][0], 3), round(coords[-1][1], 3)))
+    return out
+
+def parse(payload):
+    excl, grid, roads, cities = [], [], [], []
+    for el in payload.get('elements', []):
+        tags = el.get('tags', {})
+        if el['type'] == 'node':
+            if tags.get('power') == 'substation':
+                grid.append((round(el['lon'], 3), round(el['lat'], 3), volts(tags.get('voltage'))))
+            if tags.get('place') in ('city', 'town'):
+                cities.append((round(el['lon'], 3), round(el['lat'], 3)))
+            continue
+        geom = el.get('geometry') or []
+        coords = [(p['lon'], p['lat']) for p in geom if p]
+        if len(coords) < 2:
+            continue
+        p = tags.get('power')
+        if p in ('line', 'minor_line', 'cable'):
+            v = volts(tags.get('voltage'))
+            for pt in densify(coords):
+                grid.append((pt[0], pt[1], v))
+        elif p == 'substation':
+            grid.append((round(coords[0][0], 3), round(coords[0][1], 3), volts(tags.get('voltage'))))
+        if tags.get('highway') in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary'):
+            roads.extend(densify(coords, 0.06))
+        kind = None
+        for (k, v), name in KIND.items():
+            if tags.get(k) == v:
+                kind = name
+                break
+        if kind and len(coords) >= 4 and coords[0] == coords[-1]:
+            excl.append({'kind': kind, 'rings': [[(round(x, 3), round(y, 3)) for x, y in coords]]})
+    return excl, grid, roads, cities
+
+def extract(bbox, tile_deg=6.0):
+    """Tiles the bounding box so no single query is too large."""
+    minLon, minLat, maxLon, maxLat = bbox
+    tiles = []
+    lon = minLon
+    while lon < maxLon:
+        lat = minLat
+        while lat < maxLat:
+            tiles.append((lon, lat, min(maxLon, lon + tile_deg), min(maxLat, lat + tile_deg)))
+            lat += tile_deg
+        lon += tile_deg
+    excl, grid, roads, cities, failed = [], [], [], [], []
+    for t in tiles:
+        payload, err = fetch(t)
+        if err:
+            failed.append({'tile': t, 'error': err})
+            continue
+        e, g, r, c = parse(payload)
+        excl += e; grid += g; roads += r; cities += c
+    return {'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities}, failed

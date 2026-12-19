@@ -1,0 +1,494 @@
+"""Land-level screening for any country, the same method as the Egypt build.
+
+Per country:
+  land      Natural Earth country polygon (public domain)
+  slope     AWS Terrain Tiles (Mapzen terrarium, public), screened at 5%
+  exclusions OpenStreetMap extract (Geofabrik, ODbL): water, urban, farmland, other, protected (incomplete)
+  grid      nearest connection and its tagged voltage, with an untagged line treated as UNKNOWN, not low
+  access    distance to roads and to cities
+  resource  NASA POWER climatology 2001-2025, one degree (coarse and stated as such on the page)
+
+Usage: python3 scripts/site-build/country_sites.py ISO3 [ISO3 ...]
+Writes public/data/sites/<ISO3>.json and updates public/data/sites/index.json as each country finishes.
+"""
+import json, math, os, sys, time, urllib.request
+from collections import Counter
+from PIL import Image, ImageDraw
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CACHE = os.path.join(ROOT, '.cache')
+OUT = os.path.join(ROOT, 'public', 'data', 'sites')
+PBF_DIR = '/tmp/pbf'
+os.makedirs(OUT, exist_ok=True)
+os.makedirs(PBF_DIR, exist_ok=True)
+
+MAX_CELLS = 320000
+MAX_TILES = 320
+MAX_RING = 6          # 0.6 degrees, about 66 km
+BLOCK = 2             # 2x2 cells per candidate site
+MW_PER_KM2 = 10
+VOLTAGE_FACTOR = {'hv': 0.95, 'mv': 0.6, 'lv': 0.35, 'unknown': 0.75}
+
+NE = json.load(open(os.path.join(CACHE, 'naturalearth-110m.json')))
+
+def geofabrik_index():
+    path = '/tmp/gf.json'
+    if not os.path.exists(path):
+        urllib.request.urlretrieve('https://download.geofabrik.de/index-v1.json', path)
+    d = json.load(open(path))
+    out = {}
+    for f in d['features']:
+        iso2 = f['properties'].get('iso3166-1:alpha2')
+        pbf = f['properties'].get('urls', {}).get('pbf')
+        if isinstance(iso2, list):
+            iso2 = iso2[0] if iso2 else None
+        if iso2 and pbf:
+            out[iso2] = pbf
+    return out
+
+GF = geofabrik_index()
+
+def admin1_geometries(iso3):
+    """Small countries are missing from the 110m country file; the 10m admin-1 file still has them."""
+    path = '/tmp/a1_10m.geojson'
+    if not os.path.exists(path):
+        return []
+    d = json.load(open(path))
+    return [f['geometry'] for f in d['features'] if f['properties'].get('adm0_a3') == iso3]
+
+def country_meta(iso3):
+    feats = [f for f in NE['features'] if f['properties'].get('ADM0_A3') == iso3]
+    if not feats:
+        geoms = admin1_geometries(iso3)
+        if not geoms:
+            return None
+        iso2 = None
+        d = json.load(open('/tmp/a1_10m.geojson'))
+        for f in d['features']:
+            if f['properties'].get('adm0_a3') == iso3 and f['properties'].get('iso_a2'):
+                iso2 = f['properties']['iso_a2']
+                break
+        minLon = minLat = 1e9; maxLon = maxLat = -1e9; rings = []
+        for g in geoms:
+            polys = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'MultiPolygon' else []
+            for poly in polys:
+                for ring in poly:
+                    rings.append(ring)
+                    for lon, lat in ring:
+                        minLon = min(minLon, lon); maxLon = max(maxLon, lon)
+                        minLat = min(minLat, lat); maxLat = max(maxLat, lat)
+        return {'iso3': iso3, 'iso2': iso2, 'bbox': (minLon, minLat, maxLon, maxLat), 'rings': rings, 'geometry': geoms}
+    iso2 = feats[0]['properties'].get('ISO_A2')
+    minLon = minLat = 1e9
+    maxLon = maxLat = -1e9
+    rings = []
+    for f in feats:
+        g = f['geometry']
+        polys = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'MultiPolygon' else []
+        for poly in polys:
+            for ring in poly:
+                rings.append(ring)
+                for lon, lat in ring:
+                    minLon = min(minLon, lon); maxLon = max(maxLon, lon)
+                    minLat = min(minLat, lat); maxLat = max(maxLat, lat)
+    return {'iso3': iso3, 'iso2': iso2, 'bbox': (minLon, minLat, maxLon, maxLat), 'rings': rings, 'geometry': [f['geometry'] for f in feats]}
+
+def download_pbf(iso3, iso2):
+    url = GF.get(iso2)
+    if not url:
+        return None, 'no Geofabrik extract for this country'
+    path = os.path.join(PBF_DIR, f'{iso3}.osm.pbf')
+    if os.path.exists(path) and os.path.getsize(path) > 1000:
+        return path, None
+    try:
+        urllib.request.urlretrieve(url, path)
+        return path, None
+    except Exception as e:
+        return None, f'download failed: {e}'
+
+def extract_osm(path):
+    """One pass over the extract: exclusion polygons, and grid/road/city points."""
+    import osmium
+    KINDS = {
+        ('natural', 'water'): 'water', ('natural', 'wetland'): 'water', ('landuse', 'reservoir'): 'water',
+        ('landuse', 'residential'): 'urban', ('landuse', 'industrial'): 'urban', ('landuse', 'commercial'): 'urban',
+        ('landuse', 'retail'): 'urban', ('landuse', 'landfill'): 'urban', ('landuse', 'quarry'): 'excluded',
+        ('boundary', 'protected_area'): 'protected', ('boundary', 'national_park'): 'protected',
+        ('leisure', 'nature_reserve'): 'protected', ('aeroway', 'aerodrome'): 'excluded', ('military', 'danger_area'): 'excluded',
+        ('landuse', 'farmland'): 'farmland', ('landuse', 'orchard'): 'farmland', ('landuse', 'vineyard'): 'farmland',
+        ('landuse', 'meadow'): 'farmland', ('landuse', 'grass'): 'farmland',
+    }
+    GRID = {'line', 'minor_line', 'cable'}
+    ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link'}
+    CITIES = {'city', 'town'}
+    excl, grid, subs, roads, cities = [], [], [], [], []
+
+    def volts(tag):
+        if not tag:
+            return None
+        best = None
+        for part in str(tag).replace(',', ';').split(';'):
+            part = part.strip()
+            if part.isdigit():
+                v = int(part)
+                if v > 1000 and (best is None or v > best):
+                    best = v
+        return best
+
+    def densify(coords, step=0.03):
+        out = []
+        for (lon1, lat1), (lon2, lat2) in zip(coords, coords[1:]):
+            d = max(abs(lon2 - lon1), abs(lat2 - lat1))
+            n = max(1, int(d / step))
+            for k in range(n):
+                out.append((round(lon1 + (lon2 - lon1) * k / n, 3), round(lat1 + (lat2 - lat1) * k / n, 3)))
+        if coords:
+            out.append((round(coords[-1][0], 3), round(coords[-1][1], 3)))
+        return out
+
+    class H(osmium.SimpleHandler):
+        def __init__(self):
+            super().__init__()
+            self.t0 = time.time()
+        def area(self, a):
+            kind = None
+            for (k, v), name in KINDS.items():
+                if a.tags.get(k) == v:
+                    kind = name
+                    break
+            if not kind:
+                return
+            rings = []
+            for outer in a.outer_rings():
+                pts = [(round(n.lon, 3), round(n.lat, 3)) for n in outer]
+                if len(pts) >= 4:
+                    rings.append(pts)
+            if rings:
+                excl.append({'kind': kind, 'rings': rings})
+        def way(self, w):
+            t = w.tags
+            kind = None
+            for (k, v), name in KINDS.items():
+                if t.get(k) == v:
+                    kind = name
+                    break
+            if kind and t.get('natural') != 'coastline':
+                coords = [(n.lon, n.lat) for n in w.nodes if n.location.valid()]
+                if len(coords) >= 4 and coords[0] == coords[-1]:
+                    excl.append({'kind': kind, 'rings': [[(round(x, 3), round(y, 3)) for x, y in coords]]})
+            p = w.tags.get('power')
+            if p in GRID or p == 'substation':
+                coords = [(n.lon, n.lat) for n in w.nodes if n.location.valid()]
+                if len(coords) >= 2:
+                    if p == 'substation':
+                        subs.append((round(coords[0][0], 3), round(coords[0][1], 3), volts(w.tags.get('voltage'))))
+                    else:
+                        v = volts(w.tags.get('voltage'))
+                        for pt in densify(coords):
+                            grid.append((pt[0], pt[1], v))
+            h = w.tags.get('highway')
+            if h in ROADS:
+                coords = [(n.lon, n.lat) for n in w.nodes if n.location.valid()]
+                if len(coords) >= 2:
+                    roads.extend(densify(coords, 0.06))
+        def node(self, n):
+            t = n.tags
+            if t.get('power') == 'substation' and n.location.valid():
+                subs.append((round(n.location.lon, 3), round(n.location.lat, 3), volts(t.get('voltage'))))
+            if t.get('place') in CITIES and n.location.valid():
+                cities.append((round(n.location.lon, 3), round(n.location.lat, 3)))
+
+    h = H()
+    # relations are skipped: they are the slow half of the pass, and the page already says the protected register is incomplete
+    h.apply_file(path, locations=True)
+    return excl, grid + subs, roads, cities
+
+def tile_xy(lon, lat, z):
+    n = 2 ** z
+    x = int((lon + 180) / 360 * n)
+    y = int((1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n)
+    return x, y
+
+def load_mosaic(bbox):
+    z = 9
+    for cand in range(9, 4, -1):
+        x0, y0 = tile_xy(bbox[0], bbox[3], cand)
+        x1, y1 = tile_xy(bbox[2], bbox[1], cand)
+        if (x1 - x0 + 1) * (y1 - y0 + 1) <= MAX_TILES:
+            z = cand
+            break
+    x0, y0 = tile_xy(bbox[0], bbox[3], z)
+    x1, y1 = tile_xy(bbox[2], bbox[1], z)
+    mosaic = Image.new('RGB', ((x1 - x0 + 1) * 256, (y1 - y0 + 1) * 256), (0, 0, 0))
+    got = 0
+    for tx in range(x0, x1 + 1):
+        for ty in range(y0, y1 + 1):
+            path = f'/tmp/terrain/{z}_{tx}_{ty}.png'
+            if not os.path.exists(path):
+                try:
+                    urllib.request.urlretrieve(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{tx}/{ty}.png', path)
+                except Exception:
+                    continue
+            try:
+                mosaic.paste(Image.open(path).convert('RGB'), ((tx - x0) * 256, (ty - y0) * 256))
+                got += 1
+            except Exception:
+                pass
+    return mosaic, z, x0, y0, got
+
+STAGE = '/tmp/stage'
+os.makedirs(STAGE, exist_ok=True)
+
+def stage_path(iso3):
+    return os.path.join(STAGE, f'{iso3}.osm.json')
+
+def stage_extract(iso3):
+    meta = country_meta(iso3)
+    if not meta:
+        return 'not in Natural Earth or admin-1'
+    import overpass
+    data, failed = overpass.extract(meta['bbox'])
+    if not data['grid'] and not data['roads']:
+        return f'overpass returned nothing ({failed[:1]})'
+    data['failed_tiles'] = failed
+    json.dump(data, open(stage_path(iso3), 'w'))
+    return None
+
+def build(iso3, deadline):
+    meta = country_meta(iso3)
+    if not meta:
+        return None, 'not in Natural Earth'
+    if not os.path.exists(stage_path(iso3)):
+        err = stage_extract(iso3)
+        if err:
+            return None, err
+    staged = json.load(open(stage_path(iso3)))
+    excl, grid, roads, cities = staged['excl'], staged['grid'], staged['roads'], staged['cities']
+
+    minLon, minLat, maxLon, maxLat = meta['bbox']
+    span_x, span_y = maxLon - minLon, maxLat - minLat
+    step = max(0.02, math.sqrt((span_x * span_y) / MAX_CELLS))
+    W = max(4, int(span_x / step)); H = max(4, int(span_y / step))
+    def px(lon, lat):
+        return ((lon - minLon) / step, (maxLat - lat) / step)
+
+    land = Image.new('1', (W, H), 0)
+    d = ImageDraw.Draw(land)
+    for geom in meta['geometry']:
+        polys = [geom['coordinates']] if geom['type'] == 'Polygon' else geom['coordinates'] if geom['type'] == 'MultiPolygon' else []
+        for poly in polys:
+            ring = [px(x, y) for x, y in poly[0]]
+            if len(ring) >= 3:
+                d.polygon(ring, fill=1)
+
+    mask = Image.new('L', (W, H), 0)
+    md = ImageDraw.Draw(mask)
+    for feat in excl:
+        for ring in feat['rings']:
+            pts = [px(x, y) for x, y in ring]
+            if len(pts) >= 3:
+                md.polygon(pts, fill=255)
+
+    mosaic, z, x0, y0, tiles = load_mosaic(meta['bbox'])
+    def elev(lon, lat):
+        n = 2 ** z
+        xf = (lon + 180) / 360 * n
+        yf = (1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n
+        pxx, pyy = int((xf - x0) * 256), int((yf - y0) * 256)
+        if not (0 <= pxx < mosaic.width and 0 <= pyy < mosaic.height):
+            return None
+        r, g, b = mosaic.getpixel((pxx, pyy))
+        return (r * 256 + g + b / 256) - 32768
+
+    # NASA POWER one-degree cells
+    solar = {}
+    import glob
+    for name in glob.glob(os.path.join(CACHE, 'nasa-sw-*.json')):
+        try:
+            tile = json.load(open(name))
+        except Exception:
+            continue
+        for f in tile.get('features', []):
+            lon, lat = f['geometry']['coordinates'][:2]
+            v = f['properties']['parameter']['ALLSKY_SFC_SW_DWN'].get('ANN')
+            if isinstance(v, (int, float)) and v > -900:
+                solar[(math.floor(lon), math.floor(lat))] = v
+    def solar_at(lon, lat):
+        k = (math.floor(lon), math.floor(lat))
+        if k in solar:
+            return solar[k]
+        best, bd = None, 9e9
+        for (x, y), v in solar.items():
+            dd = (x + 0.5 - lon) ** 2 + (y + 0.5 - lat) ** 2
+            if dd < bd:
+                bd, best = dd, v
+        return best
+
+    def bucket(points):
+        b = {}
+        for pt in points:
+            key = (math.floor(pt[0] * 10), math.floor(pt[1] * 10))
+            b.setdefault(key, []).append(pt)
+        return b
+    def nearest(buckets, lon, lat, max_ring=MAX_RING):
+        bx, by = math.floor(lon * 10), math.floor(lat * 10)
+        best = None; best_d = 9e9
+        for r in range(0, max_ring + 1):
+            for x in range(bx - r, bx + r + 1):
+                for y in range(by - r, by + r + 1):
+                    if r > 0 and abs(x - bx) != r and abs(y - by) != r:
+                        continue
+                    for pt in buckets.get((x, y), ()):
+                        dx = (pt[0] - lon) * 111.32 * math.cos(math.radians(lat))
+                        dy = (pt[1] - lat) * 110.54
+                        dd = math.hypot(dx, dy)
+                        if dd < best_d:
+                            best_d, best = dd, pt
+            if best is not None and best_d <= r * 11.1:
+                break
+        return (None, None) if best is None else (round(best_d, 1), best)
+    def has_nearby(buckets, lon, lat, rings=MAX_RING):
+        bx, by = math.floor(lon * 10), math.floor(lat * 10)
+        for x in range(bx - rings, bx + rings + 1):
+            for y in range(by - rings, by + rings + 1):
+                if (x, y) in buckets:
+                    return True
+        return False
+
+    def vclass(v):
+        if v is None:
+            return 'unknown'
+        if v >= 220000:
+            return 'hv'
+        if v >= 66000:
+            return 'mv'
+        return 'lv'
+    grid_b = {'hv': {}, 'mv': {}, 'lv': {}, 'unknown': {}}
+    for pt in grid:
+        grid_b[vclass(pt[2])].setdefault((math.floor(pt[0] * 10), math.floor(pt[1] * 10)), []).append(pt)
+    road_b = bucket([(r[0], r[1]) for r in roads])
+    city_b = bucket([(c[0], c[1]) for c in cities])
+
+    def nearest_voltage(lon, lat):
+        best = None
+        for klass, b in grid_b.items():
+            if not has_nearby(b, lon, lat):
+                continue
+            km, pt = nearest(b, lon, lat)
+            if km is None:
+                continue
+            if best is None or km < best[0]:
+                best = (km, klass, pt[2] if len(pt) > 2 else None)
+        return best if best else (None, None, None)
+
+    px_land, px_mask = land.load(), mask.load()
+    ok = [[False] * W for _ in range(H)]
+    for j in range(H):
+        lat = maxLat - (j + 0.5) * step
+        for i in range(W):
+            if not px_land[i, j] or px_mask[i, j] > 0:
+                continue
+            lon = minLon + (i + 0.5) * step
+            e = elev(lon, lat)
+            if e is None:
+                continue
+            e2 = elev(lon + step, lat); e3 = elev(lon, lat + step)
+            if e2 is None or e3 is None:
+                continue
+            dx = step * 111320 * math.cos(math.radians(lat)); dy = step * 110540
+            if math.hypot((e2 - e) / dx, (e3 - e) / dy) * 100 > 5.0:
+                continue
+            ok[j][i] = True
+
+    blocks = []
+    for j in range(0, H - BLOCK + 1, BLOCK):
+        for i in range(0, W - BLOCK + 1, BLOCK):
+            if not all(ok[j + dj][i + di] for dj in range(BLOCK) for di in range(BLOCK)):
+                continue
+            lon = minLon + (i + BLOCK / 2) * step
+            lat = maxLat - (j + BLOCK / 2) * step
+            ghi = solar_at(lon, lat)
+            g_km, klass, kv = nearest_voltage(lon, lat)
+            r_km, _ = nearest(road_b, lon, lat)
+            c_km, _ = nearest(city_b, lon, lat, max_ring=20)
+            if g_km is None or r_km is None or not ghi:
+                continue
+            penalty = round(g_km + r_km + 0.1 * (c_km or 0), 1)
+            resource = max(0.0, min(1.0, (ghi - 4.5) / 3.0))
+            score = round(100 * (0.6 * resource + 0.4 * math.exp(-penalty / 30) * VOLTAGE_FACTOR.get(klass, 0.75)), 1)
+            blocks.append({
+                'lon': round(lon, 3), 'lat': round(lat, 3),
+                'area_km2': round(BLOCK * BLOCK * (step * 111.32) * (step * 110.54)),
+                'ghi_daily': round(ghi, 2),
+                'grid_km': g_km, 'grid_class': klass, 'grid_kv': (kv // 1000) if kv else None,
+                'road_km': r_km, 'city_km': c_km, 'penalty': penalty, 'score': score,
+            })
+    blocks.sort(key=lambda b: -b['score'])
+    land_cells = sum(1 for j in range(H) for i in range(W) if px_land[i, j])
+    ok_cells = sum(1 for j in range(H) for i in range(W) if ok[j][i])
+
+    world = json.load(open(os.path.join(ROOT, 'public', 'data', 'world.json')))
+    shape = next((s for s in world['shapes'] if s['iso'] == iso3), None)
+    payload = {
+        'meta': {
+            'country': iso3, 'grid_km': round(step * 111.32, 1),
+            'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+            'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland', 'osm other', 'osm protected (incomplete)'],
+            'sources': {'land': 'Natural Earth 110m, public domain', 'slope': 'AWS Terrain Tiles (Mapzen terrarium), public',
+                        'exclusions': 'OpenStreetMap via Geofabrik, ODbL', 'resource': 'NASA POWER climatology 2001-2025, 1 degree'},
+            'terrain_zoom': z, 'tiles': tiles,
+        },
+        'coverage': {'land_cells': land_cells, 'suitable_cells': ok_cells, 'share': round(ok_cells / land_cells * 100, 1) if land_cells else None},
+        'outline': {'path': shape['d'] if shape else None, 'width': world['width'], 'height': world['height']},
+        'bbox': [minLon, minLat, maxLon, maxLat],
+        'blocks': blocks[:400],
+        'block_total': len(blocks),
+    }
+    json.dump(payload, open(os.path.join(OUT, f'{iso3}.json'), 'w'))
+    return {'iso3': iso3, 'blocks': len(blocks), 'coverage': payload['coverage']['share'], 'grid_km': payload['meta']['grid_km']}, None
+
+def update_index(entry):
+    path = os.path.join(OUT, 'index.json')
+    idx = json.load(open(path)) if os.path.exists(path) else {'meta': {}, 'countries': {}}
+    idx['meta'] = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'method': 'land screening, 2 km class grid'}
+    idx['countries'][entry['iso3']] = entry
+    json.dump(idx, open(path, 'w'))
+
+if __name__ == '__main__':
+    deadline = time.time() + float(os.environ.get('BUILD_BUDGET', '1500'))
+    args = sys.argv[1:]
+    only = None
+    if args and args[0].startswith('--only'):
+        only = args[0].split('=')[1] if '=' in args[0] else args[1]
+        args = args[1:] if '=' in sys.argv[1] else args[2:]
+    if only == 'extract':
+        for iso in args:
+            if time.time() > deadline:
+                print(iso, 'skipped: budget'); break
+            t0 = time.time()
+            err = stage_extract(iso)
+            print(iso, 'extract ok' if not err else f'extract failed: {err}', f'{round(time.time()-t0)}s', flush=True)
+        raise SystemExit(0)
+    todo = args
+    done, failed = [], []
+    for iso in todo:
+        if time.time() > deadline:
+            failed.append((iso, 'skipped: build budget exhausted'))
+            continue
+        t0 = time.time()
+        print(f'--- {iso} ---', flush=True)
+        try:
+            res, err = build(iso, deadline)
+        except Exception as e:
+            res, err = None, f'error: {e}'
+        if res:
+            res['seconds'] = round(time.time() - t0)
+            update_index(res)
+            done.append(res)
+            print(f'{iso}: ok blocks={res["blocks"]} coverage={res["coverage"]}% in {res["seconds"]}s', flush=True)
+        else:
+            update_index({'iso3': iso, 'status': 'failed', 'reason': err})
+            failed.append((iso, err))
+            print(f'{iso}: FAILED {err}', flush=True)
+    print('done:', [d['iso3'] for d in done])
+    print('failed:', failed)
