@@ -183,15 +183,24 @@ def nearest(buckets, lon, lat, max_ring=30):
 
 # grid features carry a voltage where OSM records one; the ranking uses the voltage, not just the distance
 def voltage_buckets(points):
-    hv, mv, lv = {}, {}, {}
+    """Split by tagged voltage. A feature with no voltage tag is UNKNOWN, not low voltage:
+    the tag is missing, which says nothing about the line."""
+    hv, mv, lv, unknown = {}, {}, {}, {}
     for lon, lat, v in points:
         key = (math.floor(lon * 10), math.floor(lat * 10))
-        target = hv if (v or 0) >= 220000 else mv if (v or 0) >= 66000 else lv
+        if v is None:
+            target = unknown
+        elif v >= 220000:
+            target = hv
+        elif v >= 66000:
+            target = mv
+        else:
+            target = lv
         target.setdefault(key, []).append((lon, lat, v))
-    return hv, mv, lv
+    return hv, mv, lv, unknown
 
-hv_lines, mv_lines, lv_lines = voltage_buckets(access['grid'])
-hv_subs, mv_subs, lv_subs = voltage_buckets(access['substations'])
+hv_lines, mv_lines, lv_lines, unk_lines = voltage_buckets(access['grid'])
+hv_subs, mv_subs, lv_subs, unk_subs = voltage_buckets(access['substations'])
 
 def merge(a, b):
     out = {k: list(v) for k, v in a.items()}
@@ -202,6 +211,7 @@ def merge(a, b):
 hv_b = merge(hv_lines, hv_subs)
 mv_b = merge(mv_lines, mv_subs)
 lv_b = merge(lv_lines, lv_subs)
+unk_b = merge(unk_lines, unk_subs)
 grid_b = merge(hv_b, merge(mv_b, lv_b))
 
 def has_nearby(buckets, lon, lat, rings=6):
@@ -213,22 +223,20 @@ def has_nearby(buckets, lon, lat, rings=6):
     return False
 
 def nearest_voltage(lon, lat):
-    """Nearest connection and its voltage class, within about 65 km."""
-    if has_nearby(hv_b, lon, lat):
-        km, pt = nearest(hv_b, lon, lat, max_ring=6)
-        if km is not None:
-            return km, 'hv', pt[2] if len(pt) > 2 else None
-    if has_nearby(mv_b, lon, lat):
-        km, pt = nearest(mv_b, lon, lat, max_ring=6)
-        if km is not None:
-            return km, 'mv', pt[2] if len(pt) > 2 else None
-    if has_nearby(lv_b, lon, lat):
-        km, pt = nearest(lv_b, lon, lat, max_ring=6)
-        if km is not None:
-            return km, 'lv', pt[2] if len(pt) > 2 else None
-    return None, None, None
+    """The nearest connection of any class within about 65 km, with its voltage where one is tagged."""
+    best = None
+    for buckets, klass in ((hv_b, 'hv'), (mv_b, 'mv'), (lv_b, 'lv'), (unk_b, 'unknown')):
+        if not has_nearby(buckets, lon, lat):
+            continue
+        km, pt = nearest(buckets, lon, lat, max_ring=6)
+        if km is None:
+            continue
+        if best is None or km < best[0]:
+            best = (km, klass, pt[2] if len(pt) > 2 else None)
+    return best if best else (None, None, None)
 
-VOLTAGE_FACTOR = {'hv': 0.95, 'mv': 0.6, 'lv': 0.35}
+# unknown is deliberately neutral: a missing tag is missing information, not a low-voltage line
+VOLTAGE_FACTOR = {'hv': 0.95, 'mv': 0.6, 'lv': 0.35, 'unknown': 0.75}
 road_b = bucket(access['roads'])
 city_b = bucket(access['cities'])
 

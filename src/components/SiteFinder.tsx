@@ -96,7 +96,10 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                   <span className="num text-leaf-300">{formatNumber(b.area_km2, 0, lang)} km²</span>
                 </div>
                 <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
-                  <span>{ar ? 'أقرب خط' : 'line'} {b.grid_kv ? `${b.grid_kv} kV` : '—'} · {b.grid_km ?? '—'} km</span>
+                  <span>
+                    {ar ? 'أقرب خط' : 'line'}{' '}
+                    {b.grid_kv ? `${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? 'غير معروف' : 'unknown') : '—'} · {b.grid_km ?? '—'} km
+                  </span>
                   <span>{ar ? 'الطريق' : 'road'} {b.road_km ?? '—'} km</span>
                   <span>{ar ? 'مدينة' : 'city'} {b.city_km ?? '—'} km</span>
                   <span className="text-leaf-300">{ar ? 'درجة' : 'score'} {b.score ?? '—'}</span>
