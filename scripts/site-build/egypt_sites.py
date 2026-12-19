@@ -149,6 +149,41 @@ for j in range(H):
             continue
         ok[j][i] = True
 
+# ---------- access: grid, roads, demand ----------
+access = json.load(open('/tmp/egypt_access.json'))
+
+def bucket(points):
+    b = {}
+    for pt in points:
+        lon, lat = (pt['lon'], pt['lat']) if isinstance(pt, dict) else pt
+        key = (math.floor(lon * 10), math.floor(lat * 10))
+        b.setdefault(key, []).append((lon, lat))
+    return b
+
+def nearest(buckets, lon, lat, max_ring=30):
+    """Nearest sampled point, searching outward in 0.1 degree rings. Returns km, or None."""
+    bx, by = math.floor(lon * 10), math.floor(lat * 10)
+    best = None
+    best_d = 9e9
+    for r in range(0, max_ring + 1):
+        for x in range(bx - r, bx + r + 1):
+            for y in range(by - r, by + r + 1):
+                if r > 0 and abs(x - bx) != r and abs(y - by) != r:
+                    continue          # only the ring, not the filled square
+                for (plon, plat) in buckets.get((x, y), ()):
+                    dx = (plon - lon) * 111.32 * math.cos(math.radians(lat))
+                    dy = (plat - lat) * 110.54
+                    d = math.hypot(dx, dy)
+                    if d < best_d:
+                        best_d, best = d, (plon, plat)
+        if best is not None and best_d <= (r) * 11.1:
+            break                     # nothing in an outer ring can be closer
+    return None if best is None else round(best_d, 1)
+
+grid_b = bucket(access['grid'] + access['substations'])
+road_b = bucket(access['roads'])
+city_b = bucket(access['cities'])
+
 # ---------- contiguous parcels ----------
 seen = [[False] * W for _ in range(H)]
 parcels = []
@@ -197,13 +232,32 @@ for j in range(0, H - BLOCK + 1, BLOCK):
             lon = BBOX[0] + (i + BLOCK / 2) * STEP
             lat = BBOX[3] - (j + BLOCK / 2) * STEP
             ghi = solar_at(lon, lat)
+            g_km = nearest(grid_b, lon, lat)
+            r_km = nearest(road_b, lon, lat)
+            c_km = nearest(city_b, lon, lat)
+            # ranking is access first, because within one NASA cell the sunshine is identical:
+            # grid connection dominates, then road access, then distance to a demand centre
+            penalty = None if (g_km is None or r_km is None) else round(g_km + r_km + 0.1 * (c_km or 0), 1)
+            # one transparent score: how good the sun is, and how cheap the connection is.
+            # 60/40 is a judgement, stated on the page; both components are shown next to it.
+            score = None
+            if penalty is not None and ghi:
+                resource = max(0.0, min(1.0, (ghi - 4.5) / (7.5 - 4.5)))
+                access_f = math.exp(-penalty / 30)
+                score = round(100 * (0.6 * resource + 0.4 * access_f), 1)
             blocks.append({
                 'lon': round(lon, 3),
                 'lat': round(lat, 3),
                 'area_km2': round(BLOCK * BLOCK * (STEP * 111.32) * (STEP * 110.54)),
                 'ghi_daily': round(ghi, 2) if ghi else None,
+                'grid_km': g_km,
+                'road_km': r_km,
+                'city_km': c_km,
+                'penalty': penalty,
+                'score': score,
             })
-blocks.sort(key=lambda b: (-(b['ghi_daily'] or 0), -b['area_km2']))
+blocks = [b for b in blocks if b['penalty'] is not None and b['score'] is not None]
+blocks.sort(key=lambda b: -b['score'])
 print('candidate blocks:', len(blocks))
 
 world = json.load(open(os.path.join(ROOT, 'public', 'data', 'world.json')))
@@ -216,7 +270,7 @@ payload = {
         'country': 'EGY',
         'grid_km': round(STEP * 111.32, 1),
         'generated_at': __import__('datetime').datetime.utcnow().isoformat() + 'Z',
-        'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm other', 'osm protected (incomplete)'],
+        'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland', 'osm other', 'osm protected (incomplete)', 'ranked by grid, road and demand distance'],
         'sources': {
             'land': 'Natural Earth 110m, public domain',
             'slope': 'AWS Terrain Tiles (Mapzen terrarium), public',

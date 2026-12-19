@@ -4,7 +4,7 @@ import { asset, formatNumber } from '../lib/data'
 import { plantOutcome } from '../lib/plant'
 import { SourceChip } from './Provenance'
 
-type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null }
+type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; grid_km: number | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
   meta: { country: string; grid_km: number; generated_at: string; constraints: string[] }
   coverage: { land_cells: number; suitable_cells: number; share: number | null }
@@ -55,8 +55,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             <h2 className="text-lg font-semibold">{ar ? 'أراضي مرشحة للبناء' : 'Candidate land'}</h2>
             <p className="muted mt-1 max-w-2xl text-xs leading-relaxed">
               {ar
-                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% من أراضي الدولة تمرّ هذه الشروط، و${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم² لكل واحد.`
-                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, protected areas and slopes over 5%. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% of the country's land passes, across ${formatNumber(data.block_total, 0, lang)} candidate sites of ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km² each.`}
+                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% من الأراضي تمرّ، و${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ قوة الشمس + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
+                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% of the land passes, across ${formatNumber(data.block_total, 0, lang)} candidate sites of ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km². Ranking = 60% sunshine + 40% access (grid, road, city).`}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -95,6 +95,12 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                   <span className="num text-white/50">{i + 1} · {b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
                   <span className="num text-leaf-300">{formatNumber(b.area_km2, 0, lang)} km²</span>
                 </div>
+                <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+                  <span>{ar ? 'الشبكة' : 'grid'} {b.grid_km ?? '—'} km</span>
+                  <span>{ar ? 'الطريق' : 'road'} {b.road_km ?? '—'} km</span>
+                  <span>{ar ? 'مدينة' : 'city'} {b.city_km ?? '—'} km</span>
+                  <span className="text-leaf-300">{ar ? 'درجة' : 'score'} {b.score ?? '—'}</span>
+                </div>
                 {out ? (
                   <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
                     <span>{capacity} MW · {formatNumber(out.capexUsdM, 0, lang)} M$</span>
@@ -113,8 +119,13 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
           <ul className="muted mt-1.5 space-y-1 text-[11px] leading-relaxed">
             <li>
               {ar
-                ? 'الإشعاع الشمسي ما زال من خلايا NASA POWER بدرجة واحدة (~١١١ كم)، فكل المواقع داخل الخلية الواحدة لها نفس الإشعاع. ترتيب المواقع هنا يقوم على الأرض المتاحة، لا على تفاضل الإشعاع.'
-                : 'Irradiance is still NASA POWER at one degree (~111 km), so every site inside the same cell shows the same irradiance. The ranking here is about available land, not about differences in sunshine.'}
+                ? 'الإشعاع ما زال من خلايا NASA POWER بدرجة واحدة (~١١١ كم)، فكل المواقع داخل الخلية الواحدة لها نفس الإشعاع؛ الفرق بينها يأتي من الوصول لا من الشمس.'
+                : 'Irradiance is still NASA POWER at one degree (~111 km), so sites inside the same cell share it; what separates them here is access, not sunshine.'}
+            </li>
+            <li>
+              {ar
+                ? 'المسافات من OpenStreetMap: خطوط الكهرباء والمحطات والطرق والمدن. لا تعرف سعة المحطة ولا جهد الخط، ولا ملكية الأرض ولا التصاريح، ولا تكلفة توصيل فعلية.'
+                : 'Distances come from OpenStreetMap: power lines, substations, roads and cities. They do not know a substation\u2019s spare capacity or a line\u2019s voltage, and there is no land ownership, permits or real connection cost here.'}
             </li>
             <li>
               {ar
