@@ -56,8 +56,12 @@ def admin1_geometries(iso3):
     d = json.load(open(path))
     return [f['geometry'] for f in d['features'] if f['properties'].get('adm0_a3') == iso3]
 
+# Natural Earth does not always use the ISO3 code a site URL uses.
+NE_ALIASES = {'PSE': 'PSX', 'XKX': 'KOS'}
+
 def country_meta(iso3):
-    feats = [f for f in NE['features'] if f['properties'].get('ADM0_A3') == iso3]
+    code = NE_ALIASES.get(iso3, iso3)
+    feats = [f for f in NE['features'] if f['properties'].get('ADM0_A3') == code]
     if not feats:
         geoms = admin1_geometries(iso3)
         if not geoms:
@@ -287,7 +291,10 @@ def build(iso3, deadline):
 
     minLon, minLat, maxLon, maxLat = meta['bbox']
     span_x, span_y = maxLon - minLon, maxLat - minLat
-    step = max(0.02, math.sqrt((span_x * span_y) / MAX_CELLS))
+    # Small states need a finer grid or their whole territory is a handful of blocks; larger
+    # countries keep the 2.2 km grid their published numbers were built with.
+    box_area = span_x * span_y
+    step = max(0.01 if box_area < 4 else 0.02, math.sqrt(box_area / MAX_CELLS))
     W = max(4, int(span_x / step)); H = max(4, int(span_y / step))
     def px(lon, lat):
         return ((lon - minLon) / step, (maxLat - lat) / step)
