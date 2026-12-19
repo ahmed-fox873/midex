@@ -52,11 +52,12 @@ export function CountryPage() {
       </header>
 
       <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label={t('insolation')} value={score?.solar?.best_raw_value ? Math.round(score.solar.best_raw_value * 365.25) : null} unit="kWh/m²/yr" source="NASA POWER" period={nasaPeriod} kind="reanalysis" href="https://power.larc.nasa.gov/" />
-        <Metric label={t('solar_resource')} value={score?.solar?.best_raw_value ?? null} unit="kWh/m²/day" source="NASA POWER" period={nasaPeriod} kind="reanalysis" digits={2} href="https://power.larc.nasa.gov/" />
-        <Metric label={t('wind_resource')} value={score?.wind?.best_raw_value ?? null} unit="m/s" source="NASA POWER" period={nasaPeriod} kind="reanalysis" digits={2} href="https://power.larc.nasa.gov/" />
+        <Metric label={t('insolation')} value={score?.solar?.top_quartile_insolation_kwh_m2_year ?? null} unit="kWh/m²/yr" source="NASA POWER" period={nasaPeriod} kind="reanalysis" href="https://power.larc.nasa.gov/" />
+        <Metric label={t('solar_resource')} value={score?.solar?.top_quartile_raw_value ?? null} unit="kWh/m²/day" source="NASA POWER" period={nasaPeriod} kind="reanalysis" digits={2} href="https://power.larc.nasa.gov/" />
+        <Metric label={t('wind_resource')} value={score?.wind?.top_quartile_raw_value ?? null} unit="m/s" source="NASA POWER" period={nasaPeriod} kind="reanalysis" digits={2} href="https://power.larc.nasa.gov/" />
         <Metric label={t('carbon_intensity')} value={car?.intensity ?? null} unit="gCO₂/kWh" source="Ember" period={car ? String(car.latest_year) : '—'} kind="reported" href="https://ember-energy.org/data/yearly-electricity-data/" />
       </section>
+      <p className="muted mt-2 text-xs">{t('resource_basis')}</p>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel title={t('score_solar')} aside={<SourceChip source="NASA POWER" period={nasaPeriod} kind="computed" />}>

@@ -106,6 +106,7 @@ export function Home() {
             </>
           )}
         </div>
+        <p className="muted mt-2 text-xs">{t('resource_basis')}</p>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Panel title={`${t('score_solar')} · ${t('best_quartile')}`}>

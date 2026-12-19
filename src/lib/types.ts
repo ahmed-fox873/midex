@@ -25,6 +25,7 @@ export type CountryScore = {
   best_lat: number | null
   best_lon: number | null
   best_raw_value: number | null
+  top_quartile_raw_value?: number | null
   cells: number
   coverage: number | null
   confidence: 'low' | 'medium' | 'high' | null
