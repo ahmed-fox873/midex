@@ -99,6 +99,11 @@ export function Methodology() {
             </p>
             <p>
               {lang === 'ar'
+                ? 'الترتيب يشترط دولتين: دولة ذات سيادة، و١٦ خلية أرضية على الأقل. الدولة التي تقل خلاياها عن ذلك تحتفظ بدرجتها ومعامل سعتها وعدد خلاياها، لكنها لا تُرتَّب ويُكتب «العينة صغيرة جدًا للترتيب»، لأن أفضل ٢٥٪ من خليتين لا يصنع ترتيبًا وطنيًا. الأقاليم التابعة تُعرض على الخريطة بلون محايد ولا تُرتَّب.'
+                : 'A rank needs a sovereign state and at least 16 land cells. A country below that keeps its score, capacity factor and cell count, but is not ranked and says "sample too small to rank", because a top quartile of two cells is not a national position. Territories are drawn in a neutral shade and are not ranked.'}
+            </p>
+            <p>
+              {lang === 'ar'
                 ? 'الملاءمة تعتمد على المورد فقط. المناطق المحمية والعمران والمياه والمسافة إلى الشبكة ليست مشمولة بعد، ويُكتب ذلك بجانب كل درجة.'
                 : 'Suitability is resource based only. Protected areas, built-up land, water and grid distance are not included yet, and every score says so next to it.'}
             </p>

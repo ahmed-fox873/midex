@@ -8,6 +8,7 @@ import { Skeleton } from '../components/Skeleton'
 type Shape = {
   iso: string; name_en: string; name_ar: string | null; d: string
   solar: number | null; wind: number | null; solar_cells: number; wind_cells: number; solar_insolation: number | null
+  rankable: boolean; sovereign: string
 }
 type WorldFile = { width: number; height: number; meta: { source: string; scores: { method_version: string; grid_date: string; generated_at?: string } }; shapes: Shape[] }
 type PointCell = [number, number, number, number] // lon, lat, value, samples
@@ -58,7 +59,11 @@ export function MapPage() {
 
   const ranked = useMemo(() => {
     if (!world) return []
+    // a rank needs a sovereign state and at least 16 land cells, otherwise a two cell top quartile
+    // would be presented as a national position
     return [...world.shapes]
+      .filter((s) => s.rankable)
+      .filter((s) => (tech === 'solar' ? s.solar_cells : s.wind_cells) >= 16)
       .filter((s) => (tech === 'solar' ? s.solar : s.wind) !== null)
       .sort((a, b) => {
         const av = Number(tech === 'solar' ? a.solar : a.wind)
@@ -144,7 +149,7 @@ export function MapPage() {
               {world.shapes.map((s) => {
                 const v = tech === 'solar' ? s.solar : s.wind
                 const cells = tech === 'solar' ? s.solar_cells : s.wind_cells
-                const fill = v === null ? '#1b2b25' : shade(v / 100, RAMP[tech])
+                const fill = !s.rankable ? '#1f2a26' : v === null ? '#1b2b25' : shade(v / 100, RAMP[tech])
                 return (
                   <path
                     key={s.iso}
@@ -155,7 +160,11 @@ export function MapPage() {
                     className="transition-[fill] duration-300 hover:brightness-125"
                     onClick={(e) => { e.stopPropagation(); handleClick(e, s.iso) }}
                   >
-                    <title>{`${name(s)} · ${v === null ? t('unavailable') : Math.round(v)}/100 · ${cells} ${t('cells')}`}</title>
+                    <title>
+                      {s.rankable
+                        ? `${name(s)} · ${v === null ? t('unavailable') : Math.round(v)}/100 · ${cells} ${t('cells')}`
+                        : `${name(s)} · ${lang === 'ar' ? 'إقليم تابع، غير مدرج في الترتيب' : 'territory, not ranked'}`}
+                    </title>
                   </path>
                 )
               })}
@@ -234,6 +243,11 @@ export function MapPage() {
                 <p className="muted mt-2 text-[11px]">
                   {lang === 'ar' ? 'الإشعاع السنوي لأفضل ٢٥٪:' : 'Annual insolation over the best 25%:'} <span className="num">{formatNumber(selected.solar_insolation, 0, lang)}</span> kWh/m²/yr
                 </p>
+              ) : null}
+              {!selected.rankable ? (
+                <p className="muted mt-2 text-[11px]">{lang === 'ar' ? 'إقليم تابع، غير مدرج في الترتيب.' : 'Territory, not ranked.'}</p>
+              ) : (tech === 'solar' ? selected.solar_cells : selected.wind_cells) < 16 ? (
+                <p className="muted mt-2 text-[11px]">{lang === 'ar' ? 'العينة صغيرة جدًا للترتيب (أقل من ١٦ خلية).' : 'Sample too small to rank (fewer than 16 cells).'}</p>
               ) : null}
               <p className="muted mt-3 text-[11px]">{t('disclaimer')}</p>
             </div>

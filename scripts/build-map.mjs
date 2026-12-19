@@ -37,8 +37,18 @@ for (const f of geo.features) {
   if (!d) continue
   const s = scores.countries[iso]
   const c = nameByIso.get(iso)
+  const type = String(p.TYPE ?? '')
+  const sovereign = String(p.SOVEREIGNT ?? '')
+  // a sovereign state for ranking purposes: Natural Earth types are inconsistent (Kazakhstan is
+  // 'Sovereignty', Israel is 'Disputed', Greenland is 'Country' but belongs to Denmark), so the test is
+  // a state-like type AND the sovereign matching the administered territory. Western Sahara is excluded
+  // by the territory decision recorded in docs/02.
+  const STATE_LIKE = new Set(['Sovereign country', 'Sovereignty', 'Country', 'Disputed'])
+  const rankable = STATE_LIKE.has(type) && sovereign === String(p.ADMIN ?? '') && iso !== 'ESH'
   shapes.push({
     iso,
+    rankable,
+    sovereign,
     name_en: c?.name_en ?? p.ADMIN,
     name_ar: c?.name_ar ?? null,
     d,
