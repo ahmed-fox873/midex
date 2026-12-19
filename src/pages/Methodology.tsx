@@ -1,0 +1,199 @@
+import { useI18n } from '../i18n'
+import { useScores, formatDate } from '../lib/data'
+import { Panel, SourceChip } from '../components/Provenance'
+
+type Src = {
+  key: string; name: string; url: string; period: string; licence: string
+  what_ar: string; what_en: string; cadence_ar: string; cadence_en: string
+  status: 'live' | 'planned'
+}
+
+const SOURCES: Src[] = [
+  {
+    key: 'nasa', name: 'NASA POWER', url: 'https://power.larc.nasa.gov/', period: 'climatology 2001–2025', licence: 'NASA open data',
+    what_ar: 'الإشعاع الشمسي وسرعة الرياح عند ١٠ و٥٠ مترًا ودرجة الحرارة، لكل نقطة على الأرض، على شبكة درجة واحدة (MERRA-2 و SYN1DEG). هو أساس حساب الملاءمة.',
+    what_en: 'Solar irradiance, wind speed at 10 m and 50 m, and air temperature for every point on Earth on a 1 degree grid (MERRA-2 and SYN1DEG). This is the basis of the suitability score.',
+    cadence_ar: 'إصدار شهري تقريبًا، ونسحب أسبوعيًا. إصدار الواجهة 2.10.2.',
+    cadence_en: 'Roughly monthly upstream, pulled weekly. API version 2.10.2.',
+    status: 'live',
+  },
+  {
+    key: 'ember', name: 'Ember, Yearly Electricity Data', url: 'https://ember-energy.org/data/yearly-electricity-data/', period: '2010–2025', licence: 'CC BY 4.0',
+    what_ar: 'كثافة كربون الشبكة لكل دولة، ونسبة كل مصدر في التوليد، والانبعاثات. تُقرأ من الملف السنوي الرسمي.',
+    what_en: 'Grid carbon intensity per country, generation mix by source, and emissions, read from the official yearly file.',
+    cadence_ar: 'إصدار سنوي وتحديثات نصف سنوية.',
+    cadence_en: 'Annual release with half-year updates.',
+    status: 'live',
+  },
+  {
+    key: 'irena', name: 'IRENA, Renewable Power Generation Costs in 2025', url: 'https://www.irena.org/Publications/2026/Jul/Renewable-Power-Generation-Costs-in-2025', period: '2025 USD, published July 2026', licence: 'IRENA publication, cited',
+    what_ar: 'تكلفة الإنشاء والتشغيل والعمر الاقتصادي وسعر الخصم لحساب تكلفة الكهرباء. الأرقام معايير عالمية مرجّحة، وليست تقديرًا محليًا لأي دولة.',
+    what_en: 'Installed cost, O&M, economic life and cost of capital for the levelised cost of electricity. The figures are global weighted averages, not a local estimate for any country.',
+    cadence_ar: 'تقرير سنوي، بلا واجهة برمجية.',
+    cadence_en: 'Annual report, no API.',
+    status: 'live',
+  },
+  {
+    key: 'wb', name: 'World Bank Open Data', url: 'https://data.worldbank.org/', period: 'live', licence: 'CC BY 4.0',
+    what_ar: 'قائمة الدول: رمز ISO، الإقليم، مستوى الدخل، العاصمة، الإحداثيات.',
+    what_en: 'Country reference: ISO code, region, income level, capital, coordinates.',
+    cadence_ar: 'شبه ثابتة.', cadence_en: 'Near static.', status: 'live',
+  },
+  {
+    key: 'cldr', name: 'Unicode CLDR country names', url: 'https://cldr.unicode.org/', period: 'current release', licence: 'Unicode License',
+    what_ar: 'أسماء الدول بالعربية والإنجليزية كما تظهر في الواجهة.',
+    what_en: 'Country names in Arabic and English as shown in the interface.',
+    cadence_ar: 'مع كل إصدار CLDR.', cadence_en: 'With each CLDR release.', status: 'live',
+  },
+  {
+    key: 'ne', name: 'Natural Earth', url: 'https://www.naturalearthdata.com/', period: '110m, public domain', licence: 'Public domain',
+    what_ar: 'حدود الدول الجغرافية، لتحويل شبكة البيانات إلى إحصاءات لكل دولة.',
+    what_en: 'Country polygons, used to turn the data grid into per-country statistics.',
+    cadence_ar: 'ثابتة.', cadence_en: 'Static.', status: 'live',
+  },
+  {
+    key: 'gsa', name: 'Global Solar Atlas (Solargis and World Bank)', url: 'https://globalsolaratlas.info/downloads/world', period: 'GIS layers to 2025', licence: 'CC BY 4.0 with the mandatory attribution addition',
+    what_ar: 'طبقات GIS رسمية للإشعاع وإنتاجية الخلايا الشمسية. إنتاجية الخلايا في هذا المصدر محاكاة مُنمذجة وليست قياسًا. لا نستخدم واجهة التطبيق آليًا، لأن شروط الاستخدام تمنع ذلك؛ الطريق المرخص هو تنزيل الطبقات، وهي إثراء مخطط له.',
+    what_en: 'Official GIS layers for irradiance and PV power potential. The PV yield in this source is simulated, not measured. We do not call the Atlas application endpoint automatically, because its terms of use prohibit it; the licensed route is the downloadable layers, and that is a planned enrichment.',
+    cadence_ar: 'طبقات العالم محدثة 2026 وتغطي حتى 2025.', cadence_en: 'World layers updated in 2026, covering to 2025.',
+    status: 'planned',
+  },
+  {
+    key: 'gwa', name: 'Global Wind Atlas (DTU and World Bank)', url: 'https://globalwindatlas.info/downloads', period: 'GIS datasets', licence: 'CC BY 4.0',
+    what_ar: 'بيانات رياح عالمية عالية الدقة قابلة للتنزيل. لا توجد واجهة برمجية عامة تعمل بلا مفتاح وقت الفحص، لذلك نستخدم NASA POWER عند ٥٠ مترًا الآن، والطبقات إثراء مخطط له.',
+    what_en: 'High resolution global wind datasets available for download. No working keyless API was found at the time of testing, so wind currently comes from NASA POWER at 50 m, and the downloadable layers are a planned enrichment.',
+    cadence_ar: 'إصدارات دورية.', cadence_en: 'Periodic releases.',
+    status: 'planned',
+  },
+]
+
+export function Methodology() {
+  const { t, lang } = useI18n()
+  const scores = useScores()
+
+  return (
+    <div className="shell py-12">
+      <h1 className="h-title text-3xl sm:text-4xl">{t('method_title')}</h1>
+      <p className="muted mt-4 max-w-3xl text-base leading-relaxed">{t('method_intro')}</p>
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        <SourceChip source="NASA POWER" period="2001–2025" kind="reanalysis" />
+        <SourceChip source="Ember" period="2010–2025" kind="reported" />
+        <SourceChip source="IRENA" period="2025 USD" kind="computed" />
+        <SourceChip source="NASA POWER + turbine curve" period="v1" kind="modelled" />
+        <SourceChip source="Global Solar Atlas" period="planned enrichment" kind="modelled" />
+      </div>
+
+      <section className="mt-10 grid gap-4 md:grid-cols-2">
+        <Panel title={lang === 'ar' ? 'كيف يُحسب فرز الموارد' : 'How resource screening is computed'}>
+          <div className="muted space-y-3 text-sm leading-relaxed">
+            <p>
+              {lang === 'ar'
+                ? 'نأخذ شبكة ناسا، ونحتفظ بالخلايا اليابسة فقط، وننسب كل خلية إلى دولتها هندسيًا. درجة الشمس تحوّل الإشعاع السنوي إلى إنتاجية مكافئة (الإشعاع × ٠٫٨٠)، ثم تحوّل المدى ٨٠٠ إلى ٢١٠٠ كيلوواط ساعة/كيلوواط/سنة إلى مقياس ٠–١٠٠. درجة الرياح تحوّل متوسط السرعة عند ٥٠ مترًا من ٤٫٠ إلى ٩٫٠ م/ث إلى ٠–١٠٠.'
+                : 'We take the NASA grid, keep land cells only, and assign each cell to its country geometrically. The solar score converts annual irradiance to an equivalent PV yield (irradiance × 0.80) and maps 800 to 2,100 kWh/kWp/year onto 0 to 100. The wind score maps the 50 m mean speed from 4.0 to 9.0 m/s onto 0 to 100.'}
+            </p>
+            <p>
+              {lang === 'ar'
+                ? 'العتبات قرار منهجي معلن، وليست قياسًا. الترتيب الوطني يستخدم أفضل ٢٥٪ من المساحة مرجّحة بالمساحة، لأن اختيار الموقع يتعلق بأفضل أرض لا بمتوسط الدولة. ومعامل الأداء ٠٫٨٠ افتراض معلن أيضًا.'
+                : 'The anchors are a disclosed methodological choice, not a measurement. The country figure uses the area weighted best 25% of the land, because siting is about the best land, not the national average. The 0.80 performance ratio is a stated assumption too.'}
+            </p>
+            <p>
+              {lang === 'ar'
+                ? 'الملاءمة تعتمد على المورد فقط. المناطق المحمية والعمران والمياه والمسافة إلى الشبكة ليست مشمولة بعد، ويُكتب ذلك بجانب كل درجة.'
+                : 'Suitability is resource based only. Protected areas, built-up land, water and grid distance are not included yet, and every score says so next to it.'}
+            </p>
+          </div>
+        </Panel>
+
+        <Panel title={lang === 'ar' ? 'مقيس، محسوب، مُنمذج' : 'Measured, computed, modelled'}>
+          <div className="muted space-y-3 text-sm leading-relaxed">
+            <p>
+              <span className="chip me-2">{t('reported')}</span>
+              {lang === 'ar'
+                ? 'كثافة كربون الشبكة ومزيج التوليد من Ember: إحصاءات رسمية مجمّعة ومُبلَّغة، بلا تعديل منّا.'
+                : 'Grid carbon intensity and generation mix from Ember: compiled official statistics, reported as published, unedited by us.'}
+            </p>
+            <p>
+              <span className="chip chip-warn me-2">{t('reanalysis')}</span>
+              {lang === 'ar'
+                ? 'الإشعاع والرياح والحرارة من NASA POWER: مخرجات إعادة تحليل شبكية (MERRA-2 و SYN1DEG)، أي نمذجة مبنية على الأرصاد ونقل إشعاعي، وليست قياسًا في موقع المشروع. لذلك تُوسم «إعادة تحليل» ولا تُسمى قياسًا.'
+                : 'Irradiance, wind and temperature from NASA POWER: gridded reanalysis (MERRA-2 and SYN1DEG), model output built on observations and radiative transfer, not an observation at the proposed site. It is labelled reanalysis and never called measured.'}
+            </p>
+            <p>
+              <span className="chip me-2">{t('computed')}</span>
+              {lang === 'ar'
+                ? 'درجات الملاءمة وتكلفة الكهرباء محسوبة بمعادلات منشورة هنا، وكل صف يحمل إصدار المنهجية وتاريخ الشبكة.'
+                : 'Suitability scores and the levelised cost are computed with the formulas published here, and every row carries the method version and the grid date.'}
+            </p>
+            <p>
+              <span className="chip chip-warn me-2">{t('modelled')}</span>
+              {lang === 'ar'
+                ? 'سعة الرياح الفعلية مُنمذجة من متوسط السرعة عند ٥٠ مترًا بمنحنى قدرة توربين ٣ ميجاوات من الفئة الثانية وتوزيع رايلي وارتفاع محور ١٠٠ متر. وإنتاجية الخلايا في أطلس الشمس العالمي محاكاة أيضًا، ولذلك ستُعرض موسومة «مُنمذج» عند إضافتها.'
+                : 'Wind capacity factor is modelled from the 50 m mean speed with a generic 3 MW IEC class II power curve, a Rayleigh distribution and a 100 m hub height. PV yield in the Global Solar Atlas is a simulation as well, so it will be labelled modelled when added.'}
+            </p>
+            <p className="text-white/50">
+              {lang === 'ar'
+                ? 'القيمة الغائبة تُعرض «غير متاح» مع سببها، ولا تُستبدل بصفر ولا بتقدير.'
+                : 'A missing value is shown as unavailable with its reason, and is never replaced by a zero or an estimate.'}
+            </p>
+          </div>
+        </Panel>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold">{t('sources')}</h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[760px] border-separate border-spacing-y-2 text-sm">
+            <thead className="text-xs uppercase tracking-wide text-white/40">
+              <tr>
+                <th className="px-3 text-start font-medium">{lang === 'ar' ? 'المصدر' : 'Source'}</th>
+                <th className="px-3 text-start font-medium">{lang === 'ar' ? 'ما يعطيه' : 'What it provides'}</th>
+                <th className="px-3 text-start font-medium">{lang === 'ar' ? 'الفترة والترخيص' : 'Period and licence'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SOURCES.map((s) => (
+                <tr key={s.key} className="glass">
+                  <td className="rounded-s-xl px-3 py-3 align-top">
+                    <a href={s.url} target="_blank" rel="noreferrer noopener" className="font-semibold text-leaf-300 hover:underline">{s.name}</a>
+                    <div className="mt-1 text-[11px] text-white/40">
+                      {s.status === 'live' ? (lang === 'ar' ? 'مستخدم الآن' : 'in use now') : (lang === 'ar' ? 'إثراء مخطط' : 'planned enrichment')}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 align-top text-white/75">{lang === 'ar' ? s.what_ar : s.what_en}</td>
+                  <td className="rounded-e-xl px-3 py-3 align-top text-white/55">
+                    <div>{s.period}</div>
+                    <div className="text-xs">{s.licence}</div>
+                    <div className="mt-1 text-[11px] text-white/35">{lang === 'ar' ? s.cadence_ar : s.cadence_en}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <Panel title={lang === 'ar' ? 'الاستشهاد بالمصادر' : 'How to cite the data'}>
+          <div className="muted space-y-2 text-sm leading-relaxed">
+            <p>NASA POWER Project, NASA Langley Research Center, <span className="text-white/80">power.larc.nasa.gov</span>, climatology 2001–2025.</p>
+            <p>Ember (2026), <span className="text-white/80">Yearly Electricity Data</span>, ember-energy.org, CC BY 4.0.</p>
+            <p>IRENA (2026), <span className="text-white/80">Renewable Power Generation Costs in 2025</span>, International Renewable Energy Agency, Abu Dhabi.</p>
+            <p>World Bank, <span className="text-white/80">World Bank Open Data</span>, CC BY 4.0. Natural Earth, public domain. Unicode CLDR for country names.</p>
+            <p className="text-white/45">
+              {lang === 'ar'
+                ? 'عند إضافة طبقات أطلس الشمس العالمي وأطلس الرياح العالمي، تُنشر هنا صيغة الإسناد الكاملة كما يشترط ترخيص CC BY 4.0 مع الإضافة الإلزامية.'
+                : 'When the Global Solar Atlas and Global Wind Atlas layers are added, the full attribution required by CC BY 4.0 with its mandatory addition is published here.'}
+            </p>
+          </div>
+        </Panel>
+      </section>
+
+      {scores.data && (
+        <p className="muted mt-8 text-xs">
+          {lang === 'ar' ? 'إصدار المنهجية' : 'Method version'} {scores.data.meta.method_version} · {lang === 'ar' ? 'تاريخ الشبكة' : 'grid date'} {scores.data.meta.grid_date} · {lang === 'ar' ? 'بُني في' : 'built'} {formatDate(scores.data.meta.generated_at, lang)}
+        </p>
+      )}
+    </div>
+  )
+}

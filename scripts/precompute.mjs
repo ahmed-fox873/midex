@@ -1,0 +1,322 @@
+// Builds the static data the site serves. Nothing here is estimated: every value is copied from a
+// named source, and every derived score follows docs/02-suitability-model.md.
+//
+//   node scripts/precompute.mjs                 # everything
+//   node scripts/precompute.mjs --countries=EGY,SAU,DEU
+//   node scripts/precompute.mjs --skip-grid     # countries + ember + gsa only
+//
+// Tiles are cached in .cache/ so a rerun costs nothing.
+
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+const ROOT = join(dirname(new URL(import.meta.url).pathname), '..')
+const CACHE = join(ROOT, '.cache')
+const OUT = join(ROOT, 'public', 'data')
+mkdirSync(CACHE, { recursive: true })
+mkdirSync(OUT, { recursive: true })
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  const [k, v] = a.replace(/^--/, '').split('=')
+  return [k, v ?? true]
+}))
+const ONLY = args.countries ? String(args.countries).split(',').map((s) => s.trim().toUpperCase()) : null
+const METHOD_VERSION = 'v1'
+const GRID_DATE = new Date().toISOString().slice(0, 10)
+const PACE_MS = Number(args.pace ?? 300)
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function cachedJson(key, url, ms = 90000) {
+  const file = join(CACHE, key + '.json')
+  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'))
+  const ac = new AbortController(); const id = setTimeout(() => ac.abort(), ms)
+  try {
+    const res = await fetch(url, { signal: ac.signal, headers: { 'user-agent': 'midex-renewable-energy/1.0/1.0' } })
+    if (!res.ok) throw new Error(`${res.status} ${url}`)
+    const json = await res.json()
+    writeFileSync(file, JSON.stringify(json))
+    await sleep(PACE_MS)
+    return json
+  } finally { clearTimeout(id) }
+}
+
+// ---------------------------------------------------------------- geometry
+function inRing([x, y], ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]; const [xj, yj] = ring[j]
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+function inPolygon(pt, geom) {
+  if (geom.type === 'Polygon') {
+    if (!inRing(pt, geom.coordinates[0])) return false
+    return !geom.coordinates.slice(1).some((hole) => inRing(pt, hole))
+  }
+  if (geom.type === 'MultiPolygon') {
+    return geom.coordinates.some((poly) => inRing(pt, poly[0]) && !poly.slice(1).some((h) => inRing(pt, h)))
+  }
+  return false
+}
+function bboxOf(geom) {
+  let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90
+  const walk = (c) => {
+    if (typeof c[0] === 'number') {
+      minLon = Math.min(minLon, c[0]); maxLon = Math.max(maxLon, c[0])
+      minLat = Math.min(minLat, c[1]); maxLat = Math.max(maxLat, c[1])
+    } else c.forEach(walk)
+  }
+  walk(geom.coordinates)
+  return { minLon, maxLon, minLat, maxLat }
+}
+
+// ---------------------------------------------------------------- sources
+async function loadCountries() {
+  const raw = await cachedJson('worldbank-countries', 'https://api.worldbank.org/v2/country?format=json&per_page=400')
+  const arNames = await cachedJson('cldr-ar', 'https://raw.githubusercontent.com/umpirsky/country-list/master/data/ar/country.json')
+  const enNames = await cachedJson('cldr-en', 'https://raw.githubusercontent.com/umpirsky/country-list/master/data/en/country.json')
+  const rows = raw[1].filter((r) => r.region?.value !== 'Aggregates')
+  return rows.map((r) => ({
+    iso3: r.id, iso2: r.iso2Code || null,
+    name_en: enNames[r.iso2Code] || r.name,
+    name_ar: arNames[r.iso2Code] || null,
+    region: r.region?.value ?? null, income: r.incomeLevel?.value ?? null,
+    capital: r.capitalCity || null,
+    lat: r.latitude ? Number(r.latitude) : null, lon: r.longitude ? Number(r.longitude) : null,
+  }))
+}
+
+async function loadPolygons() {
+  const geo = await cachedJson('naturalearth-110m', 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson')
+  const map = new Map()
+  for (const f of geo.features) {
+    const p = f.properties
+    const iso = [p.ISO_A3, p.ISO_A3_EH, p.ADM0_A3].find((v) => v && v !== '-99')
+    if (!iso) continue
+    map.set(String(iso).toUpperCase(), { geometry: f.geometry, name: p.ADMIN, bbox: bboxOf(f.geometry) })
+  }
+  return map
+}
+
+function nasaRegional(param, b) {
+  const q = new URLSearchParams({
+    parameters: param, community: 'RE',
+    'latitude-min': String(b.minLat), 'latitude-max': String(b.maxLat),
+    'longitude-min': String(b.minLon), 'longitude-max': String(b.maxLon), format: 'JSON',
+  })
+  return `https://power.larc.nasa.gov/api/temporal/climatology/regional?${q}`
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+
+// Solar score is expressed on PV-equivalent yield (kWh/kWp/year) so it is comparable with the measured
+// Global Solar Atlas PVOUT: GHI_annual * performance ratio 0.80, mapped 800 to 2100 onto 0 to 100.
+const PR = 0.80
+const solarScoreFromGhi = (kwhPerM2Day) => {
+  const pvoutEq = kwhPerM2Day * 365.25 * PR
+  return clamp((pvoutEq - 800) / (2100 - 800) * 100, 0, 100)
+}
+const windScore = (ms) => clamp((ms - 4.0) / (9.0 - 4.0) * 100, 0, 100)
+
+async function buildGrid(countries, polygons) {
+  const wanted = new Map()
+  for (const c of countries) {
+    if (ONLY && !ONLY.includes(c.iso3)) continue
+    const poly = polygons.get(c.iso3)
+    if (poly) wanted.set(c.iso3, poly)
+  }
+  console.log(`grid: ${wanted.size} countries with polygons`)
+
+  // 10 degree tiles covering every wanted bbox
+  const tiles = new Set()
+  for (const { bbox } of wanted.values()) {
+    const x0 = Math.floor(bbox.minLon / 10) * 10, x1 = Math.floor(bbox.maxLon / 10) * 10
+    const y0 = Math.floor(bbox.minLat / 10) * 10, y1 = Math.floor(bbox.maxLat / 10) * 10
+    for (let x = x0; x <= x1; x += 10) for (let y = y0; y <= y1; y += 10) tiles.add(`${x},${y}`)
+  }
+  console.log(`grid: ${tiles.size} tiles, ${tiles.size * 2} NASA requests`)
+
+  // Two different native grids: SYN1DEG at 1 degree for solar, MERRA-2 at 0.5 x 0.625 for wind.
+  // Each technology is aggregated on its own grid; they are never mixed by coordinate.
+  const solarCells = []
+  const windCells = []
+  let done = 0
+  for (const key of tiles) {
+    const [x, y] = key.split(',').map(Number)
+    const b = { minLon: x, maxLon: x + 10, minLat: y, maxLat: y + 10 }
+    const solar = await cachedJson(`nasa-sw-${key}`, nasaRegional('ALLSKY_SFC_SW_DWN', b))
+    const wind = await cachedJson(`nasa-ws50-${key}`, nasaRegional('WS50M', b))
+    for (const f of solar.features ?? []) {
+      const [lon, lat] = f.geometry.coordinates
+      const v = f.properties.parameter.ALLSKY_SFC_SW_DWN?.ANN
+      if (typeof v === 'number' && v > -900) solarCells.push({ lat, lon, value: v })
+    }
+    for (const f of wind.features ?? []) {
+      const [lon, lat] = f.geometry.coordinates
+      const v = f.properties.parameter.WS50M?.ANN
+      if (typeof v === 'number' && v > -900) windCells.push({ lat, lon, value: v })
+    }
+    done++
+    if (done % 10 === 0) console.log(`  tiles ${done}/${tiles.size}, solar ${solarCells.length}, wind ${windCells.length}`)
+  }
+
+  const assign = (cells) => {
+    const byCountry = new Map()
+    for (const cell of cells) {
+      for (const [iso3, poly] of wanted) {
+        const { bbox } = poly
+        if (cell.lon < bbox.minLon || cell.lon > bbox.maxLon || cell.lat < bbox.minLat || cell.lat > bbox.maxLat) continue
+        if (!inPolygon([cell.lon, cell.lat], poly.geometry)) continue
+        const list = byCountry.get(iso3) ?? []
+        list.push(cell)
+        byCountry.set(iso3, list)
+        break
+      }
+    }
+    return byCountry
+  }
+
+  const solarBy = assign(solarCells)
+  const windBy = assign(windCells)
+
+  const aggregate = (list, scorer) => {
+    if (!list || !list.length) return null
+    const rows = list.map((c) => ({
+      ...c,
+      score: scorer(c.value),
+      area: Math.pow(111.32, 2) * Math.cos((c.lat * Math.PI) / 180),
+    }))
+    const areaSum = rows.reduce((s, r) => s + r.area, 0)
+    const sorted = [...rows].sort((a, b) => b.score - a.score)
+    const cut = Math.max(1, Math.ceil(sorted.length * 0.25))
+    const top = sorted.slice(0, cut)
+    const topArea = top.reduce((s, r) => s + r.area, 0)
+    const medSorted = [...rows].sort((a, b) => a.score - b.score)
+    let acc = 0, median = medSorted[0].score
+    for (const r of medSorted) { acc += r.area; if (acc >= areaSum / 2) { median = r.score; break } }
+    const best = sorted[0]
+    return {
+      best_quartile_score: Math.round((top.reduce((s, r) => s + r.score * r.area, 0) / topArea) * 10) / 10,
+      median_score: Math.round(median * 10) / 10,
+      best_lat: best.lat,
+      best_lon: best.lon,
+      best_raw_value: Math.round(best.value * 100) / 100,
+      best_score: Math.round(best.score * 10) / 10,
+      cells: rows.length,
+      coverage: 1,
+      confidence: rows.length < 10 ? 'low' : rows.length < 40 ? 'medium' : 'high',
+    }
+  }
+
+  const scores = {}
+  for (const iso3 of new Set([...solarBy.keys(), ...windBy.keys()])) {
+    scores[iso3] = {
+      solar: aggregate(solarBy.get(iso3), solarScoreFromGhi),
+      wind: aggregate(windBy.get(iso3), windScore),
+    }
+  }
+  return scores
+}
+
+// ---------------------------------------------------------------- ember
+function parseCsv(text) {
+  const rows = []; let row = []; let cur = ''; let q = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++ } else q = false } else cur += c }
+    else if (c === '"') q = true
+    else if (c === ',') { row.push(cur); cur = '' }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = '' }
+    else if (c !== '\r') cur += c
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row) }
+  return rows
+}
+
+async function buildCarbon(countries) {
+  const file = join(CACHE, 'ember.csv')
+  let text
+  if (existsSync(file)) text = readFileSync(file, 'utf8')
+  else {
+    const res = await fetch('https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv', { headers: { 'user-agent': 'midex-renewable-energy/1.0/1.0' } })
+    text = await res.text()
+    writeFileSync(file, text)
+  }
+  const rows = parseCsv(text)
+  const head = rows[0].map((h) => h.trim())
+  const I = Object.fromEntries(head.map((h, i) => [h, i]))
+  const known = new Set(countries.map((c) => c.iso3))
+  const byIso = {}
+  for (let r = 1; r < rows.length; r++) {
+    const p = rows[r]
+    if (p[I['Area type']] !== 'Country or economy') continue
+    const iso = p[I['ISO 3 code']]
+    if (!iso || !known.has(iso)) continue
+    const year = Number(p[I['Year']])
+    if (!(year >= 2010)) continue
+    const rec = (byIso[iso] ??= { years: {} })
+    const y = (rec.years[year] ??= { intensity: null, generation_twh: null, renewables_share: null, mix: {} })
+    const src = p[I['Electricity source']]
+    const share = p[I['Share of generation (%)']] === '' ? null : Number(p[I['Share of generation (%)']])
+    if (src === 'Total generation') {
+      y.intensity = p[I['Emissions intensity (gCO2e/kWh)']] === '' ? null : Number(p[I['Emissions intensity (gCO2e/kWh)']])
+      y.generation_twh = p[I['Generation (TWh)']] === '' ? null : Number(p[I['Generation (TWh)']])
+    } else if (src === 'Renewables') {
+      y.renewables_share = share
+    } else if (share !== null && !src.includes('Demand') && !src.includes('imports') && !src.includes('Wind and solar') && !src.includes('Hydro, bioenergy') && !src.includes('Clean') && !src.includes('Fossil') && !src.includes('Total')) {
+      y.mix[src] = share
+    }
+  }
+  const out = {}
+  for (const [iso, rec] of Object.entries(byIso)) {
+    const years = Object.keys(rec.years).map(Number).sort((a, b) => a - b)
+    const withIntensity = years.filter((y) => rec.years[y].intensity !== null)
+    if (!withIntensity.length) continue
+    const latest = withIntensity[withIntensity.length - 1]
+    out[iso] = {
+      latest_year: latest,
+      intensity: rec.years[latest].intensity,
+      renewables_share: rec.years[latest].renewables_share,
+      mix: rec.years[latest].mix,
+      series: years.slice(-10).map((y) => ({ year: y, intensity: rec.years[y].intensity })),
+    }
+  }
+  return out
+}
+
+// Global Solar Atlas is NOT called programmatically: its terms of use prohibit automated access to the
+// GSA App. The CC BY 4.0 downloadable GIS layers (period to 2025) are the licensed route and are a planned
+// enrichment, with the required attribution carried on the site.
+
+// ---------------------------------------------------------------- run
+const countries = await loadCountries()
+writeFileSync(join(OUT, 'countries.json'), JSON.stringify(countries))
+console.log(`countries: ${countries.length}`)
+
+const polygons = await loadPolygons()
+console.log(`polygons: ${polygons.size}`)
+
+const carbon = await buildCarbon(countries)
+writeFileSync(join(OUT, 'carbon.json'), JSON.stringify({
+  meta: { source: 'Ember, Yearly Electricity Data', url: 'https://ember-energy.org/data/yearly-electricity-data/', fetched_at: new Date().toISOString() },
+  countries: carbon,
+}))
+console.log(`carbon: ${Object.keys(carbon).length} countries`)
+
+if (!args['skip-grid']) {
+  const scores = await buildGrid(countries, polygons)
+  writeFileSync(join(OUT, 'scores.json'), JSON.stringify({
+    meta: {
+      method_version: METHOD_VERSION,
+      grid_date: GRID_DATE,
+      generated_at: new Date().toISOString(),
+      sources: [
+        { key: 'nasa_power', name: 'NASA POWER', url: 'https://power.larc.nasa.gov/', period: 'climatology 2001-2025', note: 'MERRA-2 reanalysis, 1 degree grid' },
+      ],
+    },
+    countries: scores,
+  }))
+  console.log(`scores: ${Object.keys(scores).length} countries`)
+}

@@ -1,4 +1,4 @@
-# TerraWatt
+# Midex Renewable Energy
 
 A global platform that shows, for every country, where renewable energy projects are suitable, what they
 would cost, what they save in carbon and money, and lets people register interest to share a project's cost.

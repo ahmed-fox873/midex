@@ -10,7 +10,7 @@ const t0 = () => performance.now();
 async function get(url, ms = 30000) {
   const ac = new AbortController(); const id = setTimeout(() => ac.abort(), ms); const s = t0();
   try {
-    const r = await fetch(url, { signal: ac.signal, headers: { 'user-agent': 'terrawatt-probe/1.0' } });
+    const r = await fetch(url, { signal: ac.signal, headers: { 'user-agent': 'midex-renewable-energy/1.0/1.0' } });
     return { ok: r.ok, status: r.status, ms: Math.round(t0() - s), text: await r.text() };
   } catch (e) { return { ok: false, status: 0, ms: Math.round(t0() - s), text: String(e) }; }
   finally { clearTimeout(id); }

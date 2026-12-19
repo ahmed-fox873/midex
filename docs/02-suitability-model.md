@@ -1,4 +1,4 @@
-# TerraWatt suitability model, version 1
+# Midex Renewable Energy resource screening model, version 1
 
 The model turns open global resource data into a 0 to 100 suitability score for solar and for wind at every
 land point, then aggregates that to countries. It is deliberately small and fully reproducible: every score
@@ -23,22 +23,28 @@ modelled and names the assumption.
 
 | Input | Source field | Unit | Note |
 |---|---|---|---|
-| Solar resource | NASA `ALLSKY_SFC_SW_DWN.ANN` | kWh/m2/day | annual daily average |
+| Solar resource | NASA `ALLSKY_SFC_SW_DWN.ANN` | kWh/m2/day | annual daily average, reanalysis |
 | Wind resource | NASA `WS50M.ANN` | m/s | annual mean at 50 m |
 | Air temperature | NASA `T2M.ANN` | C | stored, not scored in v1 |
-| PV yield (site queries only) | GSA `annual.data.PVOUT_csi` | kWh/kWp/yr | used when present |
+| PV yield (planned) | Global Solar Atlas GIS layers | kWh/kWp/yr | simulated, licensed CC BY 4.0, not yet integrated |
 
 Annual solar insolation is `H = ALLSKY_SFC_SW_DWN * 365.25` kWh/m2/year.
 
 ## 3. Solar score
 
+The score is expressed on an equivalent PV yield so it can be read next to published yield figures:
+
 ```
-solar_score = clamp( (H - 1200) / (2400 - 1200) * 100 , 0 , 100 )
+H            = ALLSKY_SFC_SW_DWN * 365.25          kWh/m2/year
+pvout_eq     = H * PR                              kWh/kWp/year, PR = 0.80 (stated assumption)
+solar_score  = clamp( (pvout_eq - 800) / (2100 - 800) * 100 , 0 , 100 )
 ```
 
-Anchors are a disclosed policy choice, not a measurement: 1,200 kWh/m2/year is the practical floor for
-utility PV at high latitude and 2,400 is the top of the world's desert belt (the Sahara, Atacama and
-Arabian interior sit at 2,200 to 2,500). A cell at 1,800 scores 50.
+Anchors are a disclosed policy choice, not a measurement: 800 kWh/kWp/year is the bottom of what is built
+commercially at all, and 2,100 is the top of the world's desert belt. Germany at roughly 1,220 kWh/m2/year
+scores about 11, Egypt at 2,476 scores about 88. That ordering is the physical resource, not the market:
+Germany's solar fleet exists because of policy, not because its irradiance is strong, and the interface says
+so rather than hiding it behind a friendly number.
 
 ## 4. Wind score
 
@@ -53,10 +59,10 @@ cut-in and the site is not commercial; 9 m/s and above is a top-tier wind site. 
 
 Capacity factor is what turns a resource into cost and savings, so it is modelled explicitly.
 
-**Solar.** When Global Solar Atlas covers the point, use its measured specific yield:
-`CF_solar = PVOUT_csi / 8760`. When it does not (for example Iceland, where GSA returns no PVOUT),
-use `CF_solar = H * PR / 8760` with a performance ratio `PR = 0.80`, labelled as modelled.
-0.80 is the conventional mid-point for a modern utility plant; the page shows it as an assumption.
+**Solar.** `CF_solar = H * PR / 8760` with a performance ratio `PR = 0.80`, labelled as modelled. 0.80 is
+the conventional mid-point for a modern utility plant and the page states it. When the Global Solar Atlas
+layers are integrated, their simulated PVOUT replaces this estimate for covered points and is labelled
+simulated, not measured.
 
 **Wind.** Modelled from the 50 m mean wind speed with a published, generic turbine model, not a guess
 dressed as data:
@@ -95,9 +101,14 @@ and collapsing that into one number would hide the useful fact. The country page
 
 ## 7. What the model does not claim
 
-- It is a **resource** screen. v1 has no land-use exclusions: protected areas, urban areas, water bodies,
-  slope, grid distance and permitting are not in the score. The page states this in one line next to the
-  score, in both languages.
+- It is **resource screening**, not site suitability and not build readiness. The distinction is the one in
+  the NREL renewable energy potential framework: resource potential is the physical supply, technical
+  potential subtracts land that cannot be used, terrain, grid access and other constraints, and economic
+  potential subtracts cost and market conditions. v1 stops at the first step, on purpose.
+- v1 has no land-use exclusions: protected areas, urban areas, water bodies, slope, grid distance and
+  permitting are not in the score. The page states this next to every score, in both languages.
+- Future work, in order of value: protected area and built-up land masks, slope from a digital elevation
+  model, then distance to existing transmission. Each one needs its own open dataset and its own provenance.
 - NASA POWER at 1 degree is a reanalysis product, roughly 50 km resolution. It smooths terrain, so it
   cannot see a ridge or a valley. It is the right tool for screening countries and the wrong tool for
   choosing a field.

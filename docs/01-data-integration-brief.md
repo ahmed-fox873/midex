@@ -1,4 +1,4 @@
-# TerraWatt data integration brief
+# Midex Renewable Energy data integration brief
 
 Proven against the live endpoints on 19 December 2026, from this workspace, with real responses.
 Every figure below came back from the service named next to it. Nothing here is estimated.
@@ -12,6 +12,18 @@ Every figure below came back from the service named next to it. Nothing here is 
 | IRENA | Installed cost, O&M, economic life, WACC, LCOE benchmarks | PDF only | yes, from the published report |
 | World Bank Open Data | Country reference list: ISO codes, region, income level, capital, centroid | none | yes |
 | Natural Earth | Country polygons for gridded aggregation | none | yes |
+
+### Licence and labelling rules that govern all of this
+
+- Global Solar Atlas: the GSA App may not be accessed automatically. Licensed route is the CC BY 4.0
+  downloadable layers, with the mandatory attribution. PVOUT is simulated, never called measured.
+- Global Wind Atlas: downloadable datasets exist; no working keyless API was found. Say that, not "unavailable".
+- NASA POWER: gridded reanalysis (MERRA-2, SYN1DEG), model output rather than a site observation. Labelled
+  reanalysis everywhere, never measured.
+- Ember: compiled official statistics, labelled reported.
+- IRENA: 2025 edition preferred, cited as IRENA (2026); any 2023 figure labelled as a 2023 benchmark.
+- The score is **resource screening**, not site suitability and not build readiness. Terrain, protected land,
+  built-up land, grid distance and permitting are future work, framed as the NREL technical-potential gap.
 
 ---
 
@@ -65,34 +77,41 @@ Consequence for the build: a global 1 degree pull is about 1,300 requests (solar
 No key, no rate-limit headers returned. We still pace bulk pulls at one request per second and cache
 everything, because an undocumented cap can appear at any time.
 
-## 2. Global Solar Atlas, enrichment where it covers
+## 2. Global Solar Atlas, licensed route only
 
-```
-GET https://api.globalsolaratlas.info/data/lta?loc=30.04,31.24
-```
+The Atlas application endpoint (`api.globalsolaratlas.info/data/lta`) answered keyless during testing and
+we used it once. It is **no longer called**: the Atlas terms of use prohibit automated access to the GSA App
+(https://globalsolaratlas.info/support/terms-of-use). No cached responses are kept in the pipeline.
 
-`annual.data` carries `PVOUT_csi` (specific PV yield, kWh/kWp/year), `GHI`, `DNI`, `DIF`, `GTI_opta`,
-`OPTA` (optimal tilt) and `TEMP`. `annual.metadata` carries the data version (1.7), the layer period
-("to 2025") and an update date (2026-04-01). Latency 0.35 to 0.95 s. No key.
+The licensed route is the downloadable GIS and PVOUT layers
+(https://globalsolaratlas.info/downloads/world), published under CC BY 4.0 with a mandatory and binding
+addition (mediation and arbitration clause), and carrying a specified citation. The world layers were last
+updated in 2026 and represent the period to 2025; the per-country packages are older, updated 2019 to 2018.
+Integrating them is planned work, and when it lands the site must carry the attribution exactly as the
+licence requires.
 
-Verified: Cairo PVOUT 1805.8 kWh/kWp/yr, GHI 2105, DNI 2048, tilt 26, temp 21.8.
-Singapore 1286.9, Tokyo 1372.8, Ushuaia 927.8.
+**PV yield in this source is simulated, not measured.** The methodology page documents PVOUT as PV simulation
+model output. If the layers are added, PVOUT is labelled modelled/simulated in both languages, never measured.
 
-**Coverage caveat, found by testing:** Iceland (64.15N) returns only `TEMP`, with no PVOUT, GHI or DNI,
-while 64N at longitude 10 returns a full set and 66N returns only TEMP. Coverage is masked by satellite
-region, not by latitude. Every call must test for `PVOUT_csi` and fall back to NASA POWER when it is absent.
-Never treat a missing PVOUT as zero.
+One further finding from the test calls, still worth recording: coverage is masked by satellite region, not
+by latitude. Reykjavik returned only temperature with no PVOUT, while 64N at another longitude returned a full
+set, and 66N returned temperature only. Any future consumer of the layers must treat a missing PVOUT as
+missing, never as zero.
 
-## 3. Global Wind Atlas, not reachable with a keyless API today
+## 3. Global Wind Atlas, no working keyless API
 
-Tried and failed, all returning 404 or 400:
+DTU Wind and the World Bank publish the Global Wind Atlas and it does provide freely downloadable datasets
+(https://wasp.dtu.dk/wind-atlases/global-wind-atlas, downloads at https://globalwindatlas.info/downloads).
+So the Atlas is available; what is missing is a keyless programmatic route.
+
+Five documented or catalogued endpoints were tried and all returned 404 or 400:
 `api.globalwindatlas.info/data/lta`, `api.globalwindatlas.info/v2/lta`,
 `wps.globalwindatlas.info/?service=WPS&request=GetCapabilities`, `wps.globalwindatlas.info/wps`,
 `globalwindatlas.info/api/lta`.
 
-The OGC WPS service that third-party API catalogs still list is not there any more. Conclusion: wind comes
-from NASA POWER (`WS10M`, `WS50M`) and GWA stays a possible enrichment if we later find a documented
-route or ask them. We will not scrape their site.
+Statement to use, precisely: **no working keyless API was found at the time of testing**. Wind therefore
+comes from NASA POWER at 50 m, and the downloadable GWA datasets are a planned enrichment to be cited
+properly if adopted. We do not scrape the site.
 
 ## 4. Ember, grid carbon intensity by country
 
@@ -129,9 +148,21 @@ rows, so the loader must take the latest year that actually has a value and show
 
 ## 5. IRENA, the cost anchor, no API
 
-Source: *Renewable Power Generation Costs in 2023*, IRENA, published September 2024,
-`https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2024/Sep/IRENA_Renewable_power_generation_costs_in_2023.pdf`
-(47 MB, 214 pages). There is no public API for these tables; we read the report and cite it.
+Current source: *Renewable power generation costs in 2025*, IRENA, published July 2026,
+`https://www.irena.org/Publications/2026/Jul/Renewable-Power-Generation-Costs-in-2025`
+(executive summary PDF, 2.7 MB). Citation required: IRENA (2026), Renewable power generation costs in 2025,
+International Renewable Energy Agency, Abu Dhabi. There is no public API; we read the report and cite it.
+
+2025 global weighted average LCOE, in 2025 USD, from the executive summary text and Figure S1:
+solar PV 44 USD/MWh, onshore wind 33, offshore wind 78, CSP 115, hydropower 62, geothermal 89, bioenergy 86.
+Capacity factors in the same figure: 16% solar PV, 36% onshore wind, 41% offshore wind.
+The total installed cost row in Figure S1 (USD/kW) still needs a careful read from the rendered figure
+before it is used, because the extracted column order is ambiguous and a wrong mapping would put a wrong
+CAPEX behind every cost figure. Until that read is done, the site shows no cost numbers.
+
+The 2023 edition (Table S1: solar PV 758 USD/kW at 16% CF and 0.044 USD/kWh; onshore wind 1,160 USD/kW at
+36% and 0.033 USD/kWh) remains a valid, explicitly labelled 2023 benchmark, and is not presented as a local
+estimate for any country.
 
 Table S1, global weighted averages for projects commissioned in 2023, in 2023 USD:
 

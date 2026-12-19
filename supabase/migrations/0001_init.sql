@@ -1,4 +1,4 @@
--- TerraWatt initial schema (Supabase / Postgres)
+-- Midex Renewable Energy initial schema (Supabase / Postgres)
 -- Public reference data is read-only to clients and written only by the build job (service role).
 -- User data is protected by row level security keyed on auth.uid().
 
