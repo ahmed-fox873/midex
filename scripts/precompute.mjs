@@ -160,7 +160,7 @@ const windScore = (ms) => clamp((ms - 4.0) / (9.0 - 4.0) * 100, 0, 100)
 // Wind machine, identical to src/lib/wind.ts and to the scientific report: Vestas V112-3.0 MW,
 // 84 m hub, one-seventh power law shear, Rayleigh distribution. Global land average reproduces the
 // report's 0.251, which is the check that the two implementations agree.
-const TURBINE = { ratedMW: 3.0, hubM: 84, cutInMs: 3.0, ratedMs: 11.0, cutOutMs: 25.0, shear: 0.143 }
+const TURBINE = { ratedMW: 3.0, hubM: 94, cutInMs: 3.0, ratedMs: 11.0, cutOutMs: 25.0, shear: 0.143 }
 // published Vestas V112-3.0 MW curve (Open Energy Platform turbine library, ODbL 1.0), linear interpolation
 const POWER_CURVE = [[3.0,23],[3.5,68],[4.0,130],[4.5,206],[5.0,301],[5.5,418],[6.0,557],[6.5,720],[7.0,912],[7.5,1130],[8.0,1377],[8.5,1654],[9.0,1954],[9.5,2272],[10.0,2572],[10.5,2808],[11.0,3000]]
 function powerKW(v) {

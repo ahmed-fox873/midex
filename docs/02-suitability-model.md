@@ -69,12 +69,12 @@ simulated, not measured.
 **Wind.** Modelled with a named machine and its published power curve, identical in `src/lib/wind.ts`,
 `scripts/precompute.mjs` and the scientific report:
 
-- machine: **Vestas V112-3.0 MW**, rated 3.0 MW, rotor 112 m, hub height **84 m**;
+- machine: **Vestas V112-3.0 MW**, rated 3.0 MW, rotor 112 m, hub height **94 m**;
 - **published power curve**, tabulated: 3.0 m/s 23 kW, 4.0 130, 5.0 301, 6.0 557, 7.0 912, 8.0 1,377,
   9.0 1,954, 10.0 2,572, 11.0 3,000 kW (full table in `src/lib/wind.ts`), linear interpolation between
   points, zero below cut-in 3 m/s and above cut-out 25 m/s. Source: Open Energy Platform turbine library
   (ODbL 1.0), retrieved 19 December 2026;
-- shear from 50 m to 84 m with the one-seventh power law, exponent 0.143;
+- shear from 50 m to 94 m with the one-seventh power law, exponent 0.143;
 - Rayleigh distribution at the sheared mean, integrated 0 to 40 m/s at 0.05 m/s steps.
 
 A cubic ramp from cut-in to rated is **not** an acceptable substitute: at 6 m/s the published curve gives

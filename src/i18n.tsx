@@ -9,6 +9,7 @@ const dict: Dict = {
   tagline: { ar: 'أين تصلح مشاريع الطاقة المتجددة في العالم؟', en: 'Where does renewable energy actually work?' },
   nav_home: { ar: 'الرئيسية', en: 'Home' },
   nav_countries: { ar: 'الدول', en: 'Countries' },
+  nav_map: { ar: 'الخريطة', en: 'Map' },
   nav_method: { ar: 'المنهجية والمصادر', en: 'Method and sources' },
   nav_about: { ar: 'عن المنصة', en: 'About' },
   hero_kicker: { ar: 'بيانات مفتوحة، بلا تقديرات مخترعة', en: 'Open data, no invented estimates' },

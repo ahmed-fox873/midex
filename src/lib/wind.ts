@@ -10,7 +10,7 @@ export const TURBINE = {
   model: 'Vestas V112-3.0 MW',
   ratedMW: 3.0,
   rotorM: 112,
-  hubM: 84,
+  hubM: 94,
   cutInMs: 3.0,
   ratedMs: 11.0,
   cutOutMs: 25.0,
