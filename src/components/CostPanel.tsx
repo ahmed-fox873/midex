@@ -14,6 +14,7 @@ type Props = {
 
 export function CostPanel({ iso3, solarCf, windCf, solarCells, windCells }: Props) {
   const { t, lang } = useI18n()
+  const [price, setPrice] = useState('')
   const [tech, setTech] = useState<'solar' | 'wind'>(() => {
     if (solarCf === null) return 'wind'
     if (windCf === null) return 'solar'
@@ -44,6 +45,11 @@ export function CostPanel({ iso3, solarCf, windCf, solarCells, windCells }: Prop
   }
   const value = lcoe(inputs) // USD/kWh
   const annualGwh = (10 * 1000 * inputs.capacityFactor * 8760) / 1_000_000
+  // savings are only shown when the visitor supplies the comparator price, so nothing is assumed
+  const priceNum = Number(price)
+  const savings = price && Number.isFinite(priceNum) && priceNum > 0
+    ? (priceNum / 100 - value) * annualGwh * 1_000_000
+    : null
   const total = lifetimeCost(inputs, 10)
 
   return (
@@ -87,6 +93,34 @@ export function CostPanel({ iso3, solarCf, windCf, solarCells, windCells }: Prop
           <span>{t('annual_gen')}: <span className="num font-semibold">{formatNumber(annualGwh, 1, lang)}</span> GWh</span>
           <span>{t('lifetime_cost')}: <span className="num font-semibold">{formatNumber(total / 1e6, 1, lang)}</span> M$</span>
         </div>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-white/8 p-3">
+        <label className="text-xs text-white/55" htmlFor="price-input">
+          {lang === 'ar' ? 'سعر الكهرباء الذي تدفعه (سنت/كيلوواط ساعة)' : 'The electricity price you pay (cents/kWh)'}
+        </label>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            id="price-input"
+            inputMode="decimal"
+            value={price}
+            onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ''))}
+            placeholder={lang === 'ar' ? 'اختياري' : 'optional'}
+            className="w-28 rounded-lg border border-white/12 bg-white/6 px-3 py-1.5 text-sm"
+          />
+          {savings !== null ? (
+            <span className="text-xs text-white/70">
+              {lang === 'ar' ? 'الوفر السنوي' : 'Annual saving'}: <span className="num font-semibold text-leaf-300">{formatNumber(savings, 0, lang)}</span> $
+              {' · '}
+              {lang === 'ar' ? 'على مدى العمر' : 'over the lifetime'}: <span className="num font-semibold text-leaf-300">{formatNumber(savings * 25, 0, lang)}</span> $
+            </span>
+          ) : null}
+        </div>
+        <p className="muted mt-2 text-[11px] leading-relaxed">
+          {lang === 'ar'
+            ? 'السعر منك، وليس من مصدر بيانات. الوفر = (السعر − تكلفة الكهرباء) × التوليد السنوي، قبل التمويل والضرائب.'
+            : 'The price comes from you, not from a data source. Saving = (your price - LCOE) x annual generation, before financing and taxes.'}
+        </p>
       </div>
 
       <p className="muted mt-3 text-[11px] leading-relaxed">{t('global_benchmark')}</p>
