@@ -4,15 +4,20 @@ import { formatNumber } from '../lib/data'
 import { IRENA_2025, OPEX_2023, defaultWacc, lcoe, lifetimeCost, type CostInputs } from '../lib/cost'
 import { SourceChip } from './Provenance'
 
+// IPCC AR5 Annex III (2014), lifecycle emission intensity of electricity, median values in gCO2eq/kWh.
+// Table A.III.2: solar PV utility 18 / 48 / 180, wind onshore 7 / 11 / 56. We use the medians and say so.
+const LIFECYCLE = { solar: 48, wind: 11 } as const
+
 type Props = {
   iso3: string
+  gridIntensity: number | null
   solarCf: number | null
   windCf: number | null
   solarCells: number
   windCells: number
 }
 
-export function CostPanel({ iso3, solarCf, windCf, solarCells, windCells }: Props) {
+export function CostPanel({ iso3, gridIntensity, solarCf, windCf, solarCells, windCells }: Props) {
   const { t, lang } = useI18n()
   const [price, setPrice] = useState('')
   const [tech, setTech] = useState<'solar' | 'wind'>(() => {
@@ -46,6 +51,10 @@ export function CostPanel({ iso3, solarCf, windCf, solarCells, windCells }: Prop
   const value = lcoe(inputs) // USD/kWh
   const annualGwh = (10 * 1000 * inputs.capacityFactor * 8760) / 1_000_000
   // savings are only shown when the visitor supplies the comparator price, so nothing is assumed
+  // avoided emissions compare the plant's lifecycle footprint with the grid it displaces
+  const avoided = gridIntensity !== null && gridIntensity > LIFECYCLE[tech]
+    ? annualGwh * 1_000_000 * ((gridIntensity - LIFECYCLE[tech]) / 1_000_000)
+    : null
   const priceNum = Number(price)
   const savings = price && Number.isFinite(priceNum) && priceNum > 0
     ? (priceNum / 100 - value) * annualGwh * 1_000_000
@@ -93,6 +102,38 @@ export function CostPanel({ iso3, solarCf, windCf, solarCells, windCells }: Prop
           <span>{t('annual_gen')}: <span className="num font-semibold">{formatNumber(annualGwh, 1, lang)}</span> GWh</span>
           <span>{t('lifetime_cost')}: <span className="num font-semibold">{formatNumber(total / 1e6, 1, lang)}</span> M$</span>
         </div>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-white/8 p-3">
+        <div className="text-xs text-white/55">{lang === 'ar' ? 'أثر الكربون' : 'Carbon impact'}</div>
+        {avoided === null ? (
+          <p className="muted mt-1 text-xs">
+            {lang === 'ar'
+              ? 'غير متاح: كثافة كربون الشبكة غير متاحة أو أقل من بصمة دورة حياة التقنية.'
+              : 'Unavailable: the grid carbon intensity is missing or lower than the technology lifecycle footprint.'}
+          </p>
+        ) : (
+          <>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+              <span>
+                {lang === 'ar' ? 'انبعاثات متجنَّبة سنويًا' : 'Avoided emissions a year'}:{' '}
+                <span className="num font-semibold text-leaf-300">{formatNumber(avoided, 0, lang)}</span> tCO₂
+              </span>
+              <span className="text-xs text-white/50">
+                {lang === 'ar' ? 'خلال ٢٥ سنة' : 'over 25 years'}: <span className="num">{formatNumber(avoided * 25, 0, lang)}</span> tCO₂
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <SourceChip source="Ember" period={lang === 'ar' ? 'كثافة الشبكة' : 'grid intensity'} kind="reported" />
+              <SourceChip source="IPCC AR5 Annex III" period="median" kind="computed" href="https://www.ipcc.ch/site/assets/uploads/2018/02/ipcc_wg3_ar5_annex-iii.pdf" />
+            </div>
+            <p className="muted mt-1 text-[11px]">
+              {lang === 'ar'
+                ? `بصمة دورة الحياة المستخدمة: ${LIFECYCLE[tech]} gCO₂/kWh (وسيط AR5).`
+                : `Lifecycle footprint used: ${LIFECYCLE[tech]} gCO₂/kWh (AR5 median).`}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="mt-4 rounded-xl border border-white/8 p-3">

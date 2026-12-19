@@ -137,6 +137,7 @@ export function CountryPage() {
 
         <CostPanel
           iso3={iso}
+          gridIntensity={car?.intensity ?? null}
           solarCf={score?.solar?.cf_top_quartile ?? null}
           windCf={score?.wind?.cf_top_quartile ?? null}
           solarCells={score?.solar?.cells ?? 0}
