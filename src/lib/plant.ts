@@ -65,3 +65,14 @@ export function plantOutcome(args: {
     avoidedLifetime: avoidedTYear === null ? null : avoidedTYear * inputs.lifetimeYears,
   }
 }
+
+/** Solar capacity factor from daily irradiance: the same 0.80 performance ratio the country
+ *  pipeline uses, so a parcel and its country cannot disagree. */
+export const solarCf = (kwhPerM2Day: number) => (kwhPerM2Day * 365.25 * 0.8) / 8760
+
+/** Resource score from daily irradiance, 1200 to 2400 kWh/m2/year mapped to 0-100,
+ *  identical to scripts/lib/model.mjs solarScoreFromGhi. */
+export const solarScoreFromGhi = (kwhPerM2Day: number) => {
+  const annual = kwhPerM2Day * 365.25
+  return Math.max(0, Math.min(100, ((annual - 1200) / (2400 - 1200)) * 100))
+}
