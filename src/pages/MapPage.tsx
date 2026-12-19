@@ -83,6 +83,9 @@ export function MapPage() {
   const { t, lang } = useI18n()
   const ar = lang === 'ar'
   const [world, setWorld] = useState<WorldFile | null>(null)
+  const [deepIso] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('iso') : null,
+  )
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>(() => {
     const fromUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tech') : null
@@ -99,7 +102,13 @@ export function MapPage() {
   useMemo(() => {
     fetch(asset('data/world.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: WorldFile) => setWorld(d))
+      .then((d: WorldFile) => {
+        setWorld(d)
+        if (deepIso) {
+          const shape = d.shapes.find((s) => s.iso === deepIso.toUpperCase())
+          if (shape) pickCountry(shape)
+        }
+      })
       .catch((e: Error) => setError(e.message))
   }, [])
 
