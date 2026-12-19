@@ -5,6 +5,8 @@ import App from './App'
 import './index.css'
 import { I18nProvider } from './i18n'
 
+document.documentElement.classList.add('js')
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <I18nProvider>

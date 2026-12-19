@@ -1,8 +1,8 @@
-const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+const PARTICLES = Array.from({ length: 34 }, (_, i) => ({
   left: (i * 37) % 100,
   delay: (i * 1.7) % 12,
-  duration: 14 + ((i * 5) % 12),
-  size: 2 + (i % 3),
+  duration: 11 + ((i * 5) % 9),
+  size: 3 + (i % 5),
 }))
 
 export function AnimatedBackground() {

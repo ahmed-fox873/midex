@@ -73,8 +73,8 @@ export function Home() {
               {countries.data ? <CountrySearch countries={countries.data} /> : <Skeleton className="h-12" />}
             </div>
           </div>
-          <div className="hidden justify-center lg:flex">
-            <HeroScene />
+          <div className="order-first flex justify-center lg:order-none lg:justify-end">
+            <HeroScene className="max-w-[240px] sm:max-w-[280px] lg:max-w-[360px]" />
           </div>
         </div>
       </section>

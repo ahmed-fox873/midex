@@ -1,8 +1,8 @@
 /** The animated environmental motif: a sun, a turning rotor and drifting wind lines.
  *  Pure SVG plus CSS, no library, and it stops entirely under prefers-reduced-motion. */
-export function HeroScene() {
+export function HeroScene({ className = 'max-w-[360px]' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 320 300" className="hero-scene w-full max-w-[360px]" role="img" aria-label="Sun, wind turbine and wind lines">
+    <svg viewBox="0 0 320 300" className={`hero-scene w-full ${className}`} role="img" aria-label="Sun, wind turbine and wind lines">
       <defs>
         <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.95" />

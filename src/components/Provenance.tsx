@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useReveal } from './Reveal'
 import { useI18n } from '../i18n'
 import { useCountUp } from './AnimatedNumber'
 
@@ -61,8 +62,9 @@ export function Metric({
 }
 
 export function Panel({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  const ref = useReveal<HTMLElement>()
   return (
-    <section className="card">
+    <section className="card reveal" ref={ref}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         {aside}

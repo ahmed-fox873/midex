@@ -145,7 +145,15 @@ export function MapPage() {
               aria-label={lang === 'ar' ? 'خريطة العالم لقوة الموارد' : 'World resource map'}
               onClick={(e) => handleClick(e)}
             >
+              <defs>
+                <linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#34d399" stopOpacity="0" />
+                  <stop offset="50%" stopColor="#6ee7b7" stopOpacity="0.5" />
+                  <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
+                </linearGradient>
+              </defs>
               <rect width={world.width} height={world.height} fill="#04140f" />
+              <g className="map-in">
               {world.shapes.map((s) => {
                 const v = tech === 'solar' ? s.solar : s.wind
                 const cells = tech === 'solar' ? s.solar_cells : s.wind_cells
@@ -168,6 +176,8 @@ export function MapPage() {
                   </path>
                 )
               })}
+              </g>
+              <rect className="map-sweep" x={0} y={0} width={world.width * 0.22} height={world.height} fill="url(#sweepGrad)" opacity={0.16} aria-hidden="true" pointerEvents="none" />
             </svg>
           )}
 

@@ -64,13 +64,13 @@ html[dir='ltr'] body { font-family: 'Cairo', system-ui, sans-serif; }
 /* ---------- the animated environmental layer ---------- */
 .aurora { position: fixed; inset: -20%; z-index: -2; pointer-events: none; filter: blur(70px); opacity: .55; }
 .aurora span { position: absolute; display: block; border-radius: 50%; }
-.aurora .a1 { width: 46vw; height: 46vw; left: -6vw; top: -4vw; background: radial-gradient(circle at 30% 30%, rgba(52,211,153,.55), transparent 65%); animation: drift1 34s ease-in-out infinite alternate; }
-.aurora .a2 { width: 40vw; height: 40vw; right: -4vw; top: 6vw; background: radial-gradient(circle at 60% 40%, rgba(20,184,166,.45), transparent 65%); animation: drift2 42s ease-in-out infinite alternate; }
-.aurora .a3 { width: 34vw; height: 34vw; left: 28vw; bottom: -12vw; background: radial-gradient(circle at 50% 50%, rgba(251,191,36,.22), transparent 65%); animation: drift3 50s ease-in-out infinite alternate; }
+.aurora .a1 { width: 46vw; height: 46vw; left: -6vw; top: -4vw; background: radial-gradient(circle at 30% 30%, rgba(52,211,153,.55), transparent 65%); animation: drift1 22s ease-in-out infinite alternate; }
+.aurora .a2 { width: 40vw; height: 40vw; right: -4vw; top: 6vw; background: radial-gradient(circle at 60% 40%, rgba(20,184,166,.45), transparent 65%); animation: drift2 27s ease-in-out infinite alternate; }
+.aurora .a3 { width: 34vw; height: 34vw; left: 28vw; bottom: -12vw; background: radial-gradient(circle at 50% 50%, rgba(251,191,36,.22), transparent 65%); animation: drift3 32s ease-in-out infinite alternate; }
 
-@keyframes drift1 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(6vw,4vw,0) scale(1.12); } }
-@keyframes drift2 { from { transform: translate3d(0,0,0) scale(1.05); } to { transform: translate3d(-5vw,6vw,0) scale(.95); } }
-@keyframes drift3 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(4vw,-6vw,0) scale(1.15); } }
+@keyframes drift1 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(11vw,7vw,0) scale(1.16); } }
+@keyframes drift2 { from { transform: translate3d(0,0,0) scale(1.05); } to { transform: translate3d(-9vw,10vw,0) scale(.92); } }
+@keyframes drift3 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(8vw,-10vw,0) scale(1.2); } }
 
 .contours {
   position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .16;
@@ -93,25 +93,40 @@ html[dir='ltr'] body { font-family: 'Cairo', system-ui, sans-serif; }
 }
 @keyframes rise-mote {
   0% { transform: translate3d(0, 0, 0) scale(.7); opacity: 0; }
-  12% { opacity: .55; }
-  80% { opacity: .25; }
+  12% { opacity: .8; }
+  80% { opacity: .38; }
   100% { transform: translate3d(14px, -110vh, 0) scale(1.1); opacity: 0; }
 }
 
 /* hero scene */
-.hero-scene .rotor { animation: spin 14s linear infinite; }
+.hero-scene .rotor { animation: spin 9s linear infinite; }
 .hero-scene .sun-halo { animation: breathe-glow 7s ease-in-out infinite; transform-origin: 232px 86px; }
 .hero-scene .sun-ring { animation: sun-pulse 7s ease-in-out infinite; transform-origin: 232px 86px; }
-.hero-scene .wind { stroke-dasharray: 26 18; animation: wind-flow 6s linear infinite; }
-.hero-scene .w2 { animation-duration: 7.5s; animation-delay: -2s; }
-.hero-scene .w3 { animation-duration: 9s; animation-delay: -4s; }
+.hero-scene .wind { stroke-dasharray: 26 18; animation: wind-flow 4.5s linear infinite; }
+.hero-scene .w2 { animation-duration: 5.6s; animation-delay: -1.6s; }
+.hero-scene .w3 { animation-duration: 7s; animation-delay: -3s; }
 
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes breathe-glow { 0%,100% { opacity: .55; transform: scale(1); } 50% { opacity: .9; transform: scale(1.06); } }
 @keyframes sun-pulse { 0%,100% { opacity: .25; transform: scale(1); } 50% { opacity: .55; transform: scale(1.12); } }
 @keyframes wind-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -88; } }
 
+/* a block fades and lifts once, the first time it scrolls into view */
+.js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .55s ease-out, transform .6s cubic-bezier(.22,1,.36,1); }
+.js .reveal.is-in { opacity: 1; transform: none; }
+
+/* a slow sweep across the map, the way a resource scan would move */
+.map-sweep { animation: sweep 9s linear infinite; }
+@keyframes sweep { from { transform: translateX(-130%); } to { transform: translateX(560%); } }
+
+/* the map settles into place once when it appears */
+.map-in { animation: map-in .55s ease-out both; transform-origin: 50% 50%; }
+@keyframes map-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .js .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .map-in, .map-sweep { animation: none !important; }
+  .map-sweep { display: none; }
   .hero-scene .rotor, .hero-scene .sun-halo, .hero-scene .sun-ring, .hero-scene .wind { animation: none !important; }
   .motes { display: none; }
   .aurora span, .contours, .rise { animation: none !important; }
