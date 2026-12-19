@@ -34,7 +34,21 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
     return () => { alive = false }
   }, [iso3])
 
-  if (missing || !data) return null
+  if (missing) {
+    return (
+      <section className="mt-8">
+        <div className="card">
+          <h2 className="text-lg font-semibold">{ar ? 'أراضي مرشحة للبناء' : 'Candidate land'}</h2>
+          <p className="muted mt-2 max-w-2xl text-xs leading-relaxed">
+            {ar
+              ? 'تحليل قطع الأرض لهذه الدولة لسه بيتعمل. الأرقام فوق على مستوى الدولة والمناطق، وأول ما التحليل يخلص هيظهر هنا مكان هذه الملاحظة: خريطة القطع وقائمتها وأرقامها.'
+              : 'Parcel-level screening for this country is still being built. The figures above are country and area level; when the screening finishes, the parcel map and its list appear here in place of this note.'}
+          </p>
+        </div>
+      </section>
+    )
+  }
+  if (!data) return null
 
   // one site per half-degree bin, so the list shows different parts of the country rather than
   // ten neighbouring blocks that share the same one-degree irradiance value

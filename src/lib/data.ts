@@ -63,6 +63,12 @@ export type WorldShape = {
 }
 export const useWorld = () => useJson<{ shapes: WorldShape[] }>(asset('data/world.json'), REVALIDATE)
 
+/** Which countries already have parcel-level land screening, from the manifest the pipeline writes. */
+export const useSiteIndex = () => useJson<{ countries: Record<string, { iso3: string; blocks: number; coverage: number | null }> }>(
+  asset('data/sites/index.json'),
+  REVALIDATE,
+)
+
 // Numbers stay in Latin digits in both languages: a scientific figure is read, compared and copied,
 // and Arabic-Indic digits break tabular alignment and copy-paste.
 export function formatNumber(value: number | null | undefined, digits = 0, _lang: 'ar' | 'en' = 'ar'): string {

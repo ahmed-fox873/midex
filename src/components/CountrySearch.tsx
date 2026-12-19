@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import type { Country } from '../lib/types'
+import { useSiteIndex } from '../lib/data'
 
 export function CountrySearch({ countries, autoFocus = false }: { countries: Country[]; autoFocus?: boolean }) {
   const { t, lang } = useI18n()
   const [q, setQ] = useState('')
+  const sites = useSiteIndex()
+  const ready = (iso: string) => Boolean(sites.data?.countries?.[iso])
   const nav = useNavigate()
 
   const results = useMemo(() => {
@@ -38,8 +41,16 @@ export function CountrySearch({ countries, autoFocus = false }: { countries: Cou
                 onClick={() => nav(`/country/${c.iso3}`)}
                 className="flex w-full items-center justify-between px-4 py-2.5 text-start text-sm hover:bg-white/6"
               >
-                <span>{name(c)}</span>
-                <span className="text-xs text-white/40">{c.iso3}</span>
+                <span className="flex items-center gap-2">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${ready(c.iso3) ? 'bg-leaf-400' : 'bg-white/20'}`}
+                    aria-hidden="true"
+                  />
+                  {name(c)}
+                </span>
+                <span className={`text-xs ${ready(c.iso3) ? 'text-leaf-300' : 'text-white/40'}`}>
+                  {ready(c.iso3) ? (lang === 'ar' ? 'قطع الأرض جاهزة' : 'parcels ready') : (lang === 'ar' ? 'قيد التنفيذ' : 'in progress')}
+                </span>
               </button>
             </li>
           ))}

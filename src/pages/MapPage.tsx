@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { asset, formatNumber } from '../lib/data'
+import { asset, formatNumber, useSiteIndex } from '../lib/data'
 import { SourceChip } from '../components/Provenance'
 import { Skeleton } from '../components/Skeleton'
 import { plantOutcome, type Tech } from '../lib/plant'
@@ -34,6 +34,21 @@ const SUITABILITY = ['#b91c1c', '#ea580c', '#eab308', '#84cc16', '#16a34a']
 const HYDRO = ['#0e2a22', '#155e75', '#0891b2', '#22d3ee']
 const TECH_COLOR: Record<Tech, string> = { solar: '#fbbf24', wind: '#2dd4bf', hydro: '#38bdf8' }
 
+/** Bounds of a country path in world pixels; the paths are absolute M/L/Z coordinate pairs. */
+function pathBounds(d: string): { x: number; y: number; w: number; h: number } | null {
+  const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+  if (nums.length < 4) return null
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = nums[i], y = nums[i + 1]
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
 function shade(t: number, ramp: string[]): string {
   const x = Math.max(0, Math.min(1, t)) * (ramp.length - 1)
   const i = Math.min(ramp.length - 2, Math.floor(x))
@@ -56,6 +71,8 @@ export function MapPage() {
   const [selected, setSelected] = useState<Shape | null>(null)
   const [point, setPoint] = useState<{ lon: number; lat: number; solar: number | null; wind: number | null; n: number } | null>(null)
   const [capacityMw, setCapacityMw] = useState(50)
+  const sites = useSiteIndex()
+  const ready = (iso: string) => Boolean(sites.data?.countries?.[iso])
 
   useMemo(() => {
     fetch(asset('data/world.json'), { cache: 'no-cache' })
@@ -160,6 +177,10 @@ export function MapPage() {
             <span className="h-2.5 w-2.5 rounded-sm bg-[#1f2a26]" />
             {ar ? 'بيانات غير متاحة' : 'no data'}
           </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-white" />
+            {ar ? 'تحليل قطع الأرض جاهز' : 'parcel screening ready'}
+          </span>
         </div>
       )
     }
@@ -245,6 +266,22 @@ export function MapPage() {
                   </path>
                 ))}
               </g>
+              {world.shapes.filter((s) => ready(s.iso)).map((s) => {
+                const b = pathBounds(s.d)
+                if (!b) return null
+                return (
+                  <circle
+                    key={`ready-${s.iso}`}
+                    cx={b.x + b.w / 2}
+                    cy={b.y + b.h / 2}
+                    r={1.7}
+                    fill="#f4f7f5"
+                    stroke="#04140f"
+                    strokeWidth={0.5}
+                    pointerEvents="none"
+                  />
+                )
+              })}
               <rect className="map-sweep" x={0} y={0} width={world.width * 0.22} height={world.height} fill="url(#sweepGrad)" opacity={0.16} aria-hidden="true" pointerEvents="none" />
             </svg>
           )}
@@ -270,7 +307,12 @@ export function MapPage() {
                       : t('unavailable')}
                   </p>
                 </div>
-                <Link to={`/country/${selected.iso}`} className="btn-ghost text-[11px]">{ar ? 'التفاصيل' : 'Details'}</Link>
+                <div className="flex flex-col items-end gap-1">
+                  <Link to={`/country/${selected.iso}`} className="btn-ghost text-[11px]">{ar ? 'التفاصيل' : 'Details'}</Link>
+                  <span className={`text-[10px] ${ready(selected.iso) ? 'text-leaf-300' : 'text-white/40'}`}>
+                    {ready(selected.iso) ? (ar ? 'قطع الأرض جاهزة' : 'parcels ready') : (ar ? 'قطع الأرض قيد التنفيذ' : 'parcels in progress')}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
