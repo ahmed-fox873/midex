@@ -5,16 +5,16 @@ type State<T> = { data: T | null; error: string | null; loading: boolean }
 
 const cache = new Map<string, unknown>()
 
-async function loadJson<T>(path: string): Promise<T> {
+async function loadJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (cache.has(path)) return cache.get(path) as T
-  const res = await fetch(path, { headers: { accept: 'application/json' } })
+  const res = await fetch(path, { ...init, headers: { accept: 'application/json', ...(init?.headers ?? {}) } })
   if (!res.ok) throw new Error(`${path} ${res.status}`)
   const json = (await res.json()) as T
   cache.set(path, json)
   return json
 }
 
-function useJson<T>(path: string): State<T> & { retry: () => void } {
+function useJson<T>(path: string, init?: RequestInit): State<T> & { retry: () => void } {
   const [state, setState] = useState<State<T>>({ data: (cache.get(path) as T) ?? null, error: null, loading: !cache.has(path) })
   const [attempt, setAttempt] = useState(0)
 
@@ -22,11 +22,11 @@ function useJson<T>(path: string): State<T> & { retry: () => void } {
     let alive = true
     if (cache.has(path) && attempt === 0) return
     setState((s) => ({ ...s, loading: true, error: null }))
-    loadJson<T>(path)
+    loadJson<T>(path, init)
       .then((d) => { if (alive) setState({ data: d, error: null, loading: false }) })
       .catch((e: Error) => { if (alive) setState({ data: null, error: e.message, loading: false }) })
     return () => { alive = false }
-  }, [path, attempt])
+  }, [path, attempt, init])
 
   return { ...state, retry: () => setAttempt((n) => n + 1) }
 }
