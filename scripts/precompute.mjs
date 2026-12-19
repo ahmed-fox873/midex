@@ -148,12 +148,21 @@ async function buildGrid(countries, polygons) {
   // Each technology is aggregated on its own grid; they are never mixed by coordinate.
   const solarCells = []
   const windCells = []
+  const failedTiles = []
   let done = 0
   for (const key of tiles) {
     const [x, y] = key.split(',').map(Number)
     const b = { minLon: x, maxLon: x + 10, minLat: y, maxLat: y + 10 }
-    const solar = await cachedJson(`nasa-sw-${key}`, nasaRegional('ALLSKY_SFC_SW_DWN', b))
-    const wind = await cachedJson(`nasa-ws50-${key}`, nasaRegional('WS50M', b))
+    let solar, wind
+    try {
+      solar = await cachedJson(`nasa-sw-${key}`, nasaRegional('ALLSKY_SFC_SW_DWN', b))
+      wind = await cachedJson(`nasa-ws50-${key}`, nasaRegional('WS50M', b))
+    } catch (e) {
+      // one bad tile must never kill a long batch: record it and carry on
+      console.warn(`  tile ${key} failed: ${String(e).slice(0, 160)}`)
+      failedTiles.push(key)
+      continue
+    }
     for (const f of solar.features ?? []) {
       const [lon, lat] = f.geometry.coordinates
       const v = f.properties.parameter.ALLSKY_SFC_SW_DWN?.ANN
@@ -223,6 +232,7 @@ async function buildGrid(countries, polygons) {
       wind: aggregate(windBy.get(iso3), windScore),
     }
   }
+  if (failedTiles.length) console.warn(`grid: ${failedTiles.length} tiles failed: ${failedTiles.join(' ')}`)
   return scores
 }
 
