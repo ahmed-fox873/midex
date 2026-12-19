@@ -18,6 +18,17 @@ modelled and names the assumption.
   treated as zero.
 - Land test: a cell is land if its centroid falls inside a Natural Earth 110m country polygon, and it is
   assigned that country's ISO3. Cells in no polygon (ocean, Antarctica) are dropped.
+- Glaciated areas are excluded using Natural Earth's glaciated areas layer. An ice sheet is not a project
+  site, and leaving Greenland at the top of the wind ranking would discredit the whole screen. Stated here
+  as a choice, like the anchors.
+- Ranking threshold: a country needs a sovereign state and at least 16 land cells to receive a rank. Below
+  that it keeps its score, capacity factor and cell count, but is not ranked and shows "sample too small to
+  rank", because a top quartile of two cells is not a national position.
+- Territories are drawn in a neutral shade on the map, carry the tooltip "territory, not ranked", and are
+  excluded from the ranking. The sovereign test is a state-like Natural Earth TYPE plus the sovereign
+  matching the administered territory, with Western Sahara excluded by the territory decision above. This is
+  needed because Natural Earth types are inconsistent: Kazakhstan is "Sovereignty", Israel is "Disputed",
+  Greenland is "Country" while belonging to Denmark.
 
 ## 2. Raw inputs per cell
 
@@ -186,3 +197,24 @@ uses them.
 feature whose outer ring spans more than 180 degrees of longitude is Antarctica. The point-in-polygon test
 still handles the case by testing lon, lon+360 and lon-360, so a future switch to a higher resolution
 dataset cannot silently swallow a latitude row. Antarctica is excluded from all statistics.
+
+## 10. Cost, and how it is checked
+
+The site computes LCOE from named inputs rather than quoting one:
+
+```
+LCOE = (CAPEX + sum_t OPEX / (1+r)^t) / ( sum_t CF * 8760 / (1+r)^t )
+```
+
+- CAPEX: IRENA, *Renewable power generation costs in 2025* (July 2026), Figure S1, read from the rendered
+  page because the text extraction has ambiguous column order. Solar PV 667 USD/kW, onshore wind 976 USD/kW,
+  2025 USD.
+- CF: the country's area-weighted top-quartile capacity factor from this model, not a global default.
+- OPEX: IRENA Annex I tables, solar PV 18.2 USD/kW/yr OECD and 9.6 non-OECD, onshore wind 40 and 33.
+- r: IRENA Table A1 real WACC default, 5% for OECD and China, 7.5% elsewhere, adjustable.
+- Economic life 25 years for solar PV and wind.
+
+The formula is checked against IRENA's own published LCOE at their global capacity factors before any
+country figure is shown: 46.8 against their 44 USD/MWh for solar PV, and 34.6 against their 33 for onshore
+wind, both within 2 USD/MWh. A country figure that disagrees with the report is therefore a data or
+aggregation difference, not a formula difference.
