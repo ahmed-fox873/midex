@@ -4,6 +4,7 @@ import { asset, formatNumber } from '../lib/data'
 import { plantOutcome, solarCf, type Tech } from '../lib/plant'
 import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
+import { parcelReason } from '../lib/parcel'
 
 type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; wind_ms?: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
@@ -127,6 +128,17 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="num text-xs text-white/60" dir="ltr">{b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
                 <button onClick={() => setActive(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
+              </div>
+              <div className="mt-2 space-y-1">
+                {parcelReason(b, {
+                  lang: lang,
+                  tech: pick ? pick.tech : null,
+                  cfSolar: b.ghi_daily === null ? null : solarCf(b.ghi_daily),
+                  cfWind: typeof b.wind_ms === 'number' ? capacityFactor(b.wind_ms) : null,
+                  screens: data.meta.constraints ?? [],
+                }).map((line, k) => (
+                  <p key={k} className="text-[11px] leading-relaxed text-white/75">{line}</p>
+                ))}
               </div>
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-3">
                 <div><dt className="text-white/45">{ar ? 'الملاءمة' : 'score'}</dt><dd className="num font-semibold">{b.score ?? t('unavailable')}</dd></div>
