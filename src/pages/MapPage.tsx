@@ -22,7 +22,7 @@ type PointData = { meta: { source: string; generated_at: string }; solar: PointC
 let pointCache: PointData | null = null
 async function loadPoints(): Promise<PointData> {
   if (pointCache) return pointCache
-  const res = await fetch(asset('data/points.json'))
+  const res = await fetch(asset('data/points.json'), { cache: 'no-cache' })
   pointCache = (await res.json()) as PointData
   return pointCache
 }
@@ -58,7 +58,7 @@ export function MapPage() {
   const [capacityMw, setCapacityMw] = useState(50)
 
   useMemo(() => {
-    fetch(asset('data/world.json'))
+    fetch(asset('data/world.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: WorldFile) => setWorld(d))
       .catch((e: Error) => setError(e.message))
