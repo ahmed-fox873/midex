@@ -6,7 +6,7 @@ type Dict = Record<string, { ar: string; en: string }>
 
 const dict: Dict = {
   brand: { ar: 'ميدكس للطاقة المتجددة', en: 'Midex Renewable Energy' },
-  tagline: { ar: 'أين تصلح مشاريع الطاقة المتجددة في العالم؟', en: 'Where does renewable energy actually work?' },
+  tagline: { ar: 'أين تتوفر موارد الطاقة المتجددة في العالم؟', en: 'Where are renewable resources strongest?' },
   nav_home: { ar: 'الرئيسية', en: 'Home' },
   nav_countries: { ar: 'الدول', en: 'Countries' },
   nav_map: { ar: 'الخريطة', en: 'Map' },
@@ -15,7 +15,7 @@ const dict: Dict = {
   hero_kicker: { ar: 'بيانات مفتوحة، بلا تقديرات مخترعة', en: 'Open data, no invented estimates' },
   hero_title: { ar: 'فرز موارد الطاقة المتجددة، دولة بدولة', en: 'Renewable resource screening, country by country' },
   hero_sub: {
-    ar: 'لكل دولة في العالم: أين تصلح مشاريع الشمس والرياح، وكم تكلف، وكم تُوفّر من الكربون والمال. كل رقم مع مصدره وسنته.',
+    ar: 'لكل دولة في العالم: أين تتوفر موارد الشمس والرياح، وكم تكلف الكهرباء، وكم تُوفّر من الكربون. كل رقم مع مصدره وسنته، وموسوم بما هو مقيس وما هو مُنمذج.',
     en: 'For every country: where solar and wind projects work, what they cost, and what they save in carbon and money. Every figure carries its source and its year.',
   },
   hero_cta: { ar: 'ابدأ بدولة', en: 'Start with a country' },
@@ -75,7 +75,7 @@ const dict: Dict = {
   },
   about_title: { ar: 'عن المنصة', en: 'About' },
   about_body: {
-    ar: 'ميدكس للطاقة المتجددة منصة مستقلة تجمع بيانات الوكالات الدولية في مكان واحد، لتعرف أين تصلح مشاريع الطاقة المتجددة فعلًا، وكم تكلف، وكم تُوفّر. المرحلة الأولى مجانية وبلا أموال تتحرك.',
+    ar: 'ميدكس للطاقة المتجددة منصة مستقلة تجمع بيانات الوكالات الدولية في مكان واحد، لتعرف أين تتوفر موارد الطاقة المتجددة فعلًا، وكم تكلف الكهرباء، وكم تُوفّر من الكربون. المرحلة الأولى مجانية وبلا أموال تتحرك.',
     en: 'Midex Renewable Energy gathers international agency data in one place so anyone can see where renewable projects actually work, what they cost and what they save. Phase one is free and moves no money.',
   },
   mix_solar: { ar: 'شمسية', en: 'Solar' },

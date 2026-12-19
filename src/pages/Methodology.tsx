@@ -12,7 +12,7 @@ const SOURCES: Src[] = [
   {
     key: 'nasa', name: 'NASA POWER', url: 'https://power.larc.nasa.gov/', period: 'climatology 2001–2025', licence: 'NASA open data',
     what_ar: 'الإشعاع الشمسي وسرعة الرياح عند ١٠ و٥٠ مترًا ودرجة الحرارة، لكل نقطة على الأرض، على شبكة درجة واحدة (MERRA-2 و SYN1DEG). هو أساس حساب الملاءمة.',
-    what_en: 'Solar irradiance, wind speed at 10 m and 50 m, and air temperature for every point on Earth on a 1 degree grid (MERRA-2 and SYN1DEG). This is the basis of the suitability score.',
+    what_en: 'Solar irradiance, wind speed at 10 m and 50 m, and air temperature for every point on Earth on a 1 degree grid (MERRA-2 and SYN1DEG). This is the basis of the resource screening score.',
     cadence_ar: 'إصدار شهري تقريبًا، ونسحب أسبوعيًا. إصدار الواجهة 2.10.2.',
     cadence_en: 'Roughly monthly upstream, pulled weekly. API version 2.10.2.',
     status: 'live',
