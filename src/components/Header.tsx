@@ -38,6 +38,20 @@ export function Header() {
           {lang === 'ar' ? 'English' : 'العربية'}
         </button>
       </div>
+      {/* the same navigation on small screens, as a scrollable row: a phone must not lose the map or the join page */}
+      <nav className="flex gap-1 overflow-x-auto border-t border-white/5 px-3 py-1.5 sm:hidden">
+        {nav.map((n) => (
+          <NavLink
+            key={n.to}
+            to={n.to}
+            className={({ isActive }) =>
+              `whitespace-nowrap rounded-lg px-3 py-1.5 text-xs ${isActive ? 'bg-white/8 text-paper' : 'text-white/60'}`
+            }
+          >
+            {t(n.key)}
+          </NavLink>
+        ))}
+      </nav>
     </header>
   )
 }
