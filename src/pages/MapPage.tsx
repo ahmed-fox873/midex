@@ -106,7 +106,7 @@ export function MapPage() {
         setWorld(d)
         if (deepIso) {
           const shape = d.shapes.find((s) => s.iso === deepIso.toUpperCase())
-          if (shape) pickCountry(shape)
+          if (shape) pickCountry(shape, d)
         }
       })
       .catch((e: Error) => setError(e.message))
@@ -122,7 +122,7 @@ export function MapPage() {
 
   const fillFor = (s: Shape): string => {
     if (!s.rankable && mode !== 'hydro') return '#1f2a26'
-    if (mode === 'best' && !(view && sites)) {
+    if (mode === 'best' && !(view && (sites || cells))) {
       if (!s.best) return '#1b2b25'
       return TECH_COLOR[s.best]
     }
@@ -141,23 +141,23 @@ export function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, mode])
 
-  const pickCountry = (s: Shape | null) => {
+  const pickCountry = (s: Shape | null, w: WorldFile | null = world) => {
     setSelected(s)
     setPoint(null)
     setParcel(null)
     setSites(null)
     setCells(null)
-    if (!s || !world) { setView(null); return }
+    if (!s || !w) { setView(null); return }
     setView(boundsOf(s.d))
     loadSite(s.iso).then((file) => {
       setSites(file)
       if (!file) {
         loadPoints().then((d) => {
           const b = boundsOf(s.d)
-          const lon0 = (b.x / world.width) * 360 - 180
-          const lon1 = ((b.x + b.w) / world.width) * 360 - 180
-          const lat1 = 90 - (b.y / world.height) * 180
-          const lat0 = 90 - ((b.y + b.h) / world.height) * 180
+          const lon0 = (b.x / w.width) * 360 - 180
+          const lon1 = ((b.x + b.w) / w.width) * 360 - 180
+          const lat1 = 90 - (b.y / w.height) * 180
+          const lat0 = 90 - ((b.y + b.h) / w.height) * 180
           setCells(d.solar.filter((c) => c[0] >= lon0 && c[0] <= lon1 && c[1] >= lat0 && c[1] <= lat1))
         })
       }
@@ -236,7 +236,7 @@ export function MapPage() {
     : null
 
   const legendFor = () => {
-    if (mode === 'best' && !(view && sites)) {
+    if (mode === 'best' && !(view && (sites || cells))) {
       return (
         <div className="flex flex-wrap items-center gap-3 text-xs">
           {(['solar', 'wind', 'hydro'] as Tech[]).map((k) => (
@@ -302,6 +302,7 @@ export function MapPage() {
           ) : (
             <svg
               viewBox={view ? `${view.x} ${view.y} ${view.w} ${view.h}` : `0 0 ${world.width} ${world.height}`}
+              style={{ background: '#04140f' }}
               className="w-full cursor-crosshair"
               role="img"
               aria-label={ar ? 'خريطة ملاءمة الطاقة المتجددة' : 'Renewable suitability map'}
@@ -314,14 +315,23 @@ export function MapPage() {
                   <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              <rect width={world.width} height={world.height} fill="#04140f" />
-              <g className="map-in">
+              <clipPath id="mapView">
+                <rect x={view ? view.x : 0} y={view ? view.y : 0} width={view ? view.w : world.width} height={view ? view.h : world.height} />
+              </clipPath>
+              <rect
+                x={view ? view.x : 0}
+                y={view ? view.y : 0}
+                width={view ? view.w : world.width}
+                height={view ? view.h : world.height}
+                fill="#04140f"
+              />
+              <g className="map-in" clipPath="url(#mapView)">
                 {world.shapes.map((s) => (
                   <path
                     key={s.iso}
                     d={s.d}
                     fill={fillFor(s)}
-                    fillOpacity={view && sites ? 0.35 : 1}
+                    fillOpacity={view && (sites || cells) ? 0.35 : 1}
                     stroke={selected?.iso === s.iso ? '#f4f7f5' : 'rgba(255,255,255,.10)'}
                     strokeWidth={selected?.iso === s.iso ? 1.6 : 0.4}
                     className="transition-[fill] duration-300 hover:brightness-125"
@@ -336,7 +346,7 @@ export function MapPage() {
                 ))}
               </g>
               {view && sites ? (
-                <g className="map-parcels">
+                <g className="map-parcels" clipPath="url(#mapView)">
                   {sites.blocks.map((b, i) => {
                     const px = ((b.lon + 180) / 360) * world.width
                     const py = ((90 - b.lat) / 180) * world.height
@@ -361,7 +371,7 @@ export function MapPage() {
                 </g>
               ) : null}
               {view && !sites && cells ? (
-                <g className="map-cells">
+                <g className="map-cells" clipPath="url(#mapView)">
                   {cells.map((c) => {
                     const px = ((c[0] + 180) / 360) * world.width
                     const py = ((90 - c[1]) / 180) * world.height
