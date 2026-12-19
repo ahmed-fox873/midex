@@ -49,7 +49,7 @@ export function Footer() {
       <div className="shell flex flex-col gap-2 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
         <span>{t('brand')} · {t('tagline')}</span>
         <span>
-          NASA POWER · Global Solar Atlas · Ember · IRENA · World Bank
+          NASA POWER · Ember · IRENA · World Bank · Natural Earth
         </span>
       </div>
     </footer>

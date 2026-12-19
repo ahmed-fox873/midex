@@ -1,12 +1,61 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { useCarbon, useCountries, useScores, formatDate, formatNumber } from '../lib/data'
+import { useEffect, useState } from 'react'
 import { CountrySearch } from '../components/CountrySearch'
 import { Metric, Panel } from '../components/Provenance'
 import { ScoreBar } from '../components/ScoreBar'
 import { Skeleton } from '../components/Skeleton'
 
 const DEFAULT_ISO = 'EGY'
+
+type WorldShape = { iso: string; name_en: string; name_ar: string | null; solar: number | null; wind: number | null; solar_cells: number; wind_cells: number; rankable: boolean }
+
+function TopCountries() {
+  const { t, lang } = useI18n()
+  const [shapes, setShapes] = useState<WorldShape[] | null>(null)
+  useEffect(() => {
+    fetch('/data/world.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { shapes: WorldShape[] }) => setShapes(d.shapes))
+      .catch(() => setShapes([]))
+  }, [])
+  if (!shapes) return null
+  const top = (tech: 'solar' | 'wind') =>
+    shapes
+      .filter((s) => s.rankable && (tech === 'solar' ? s.solar_cells : s.wind_cells) >= 16 && (tech === 'solar' ? s.solar : s.wind) !== null)
+      .sort((a, b) => Number(tech === 'solar' ? b.solar : b.wind) - Number(tech === 'solar' ? a.solar : a.wind))
+      .slice(0, 5)
+  const name = (s: WorldShape) => (lang === 'ar' && s.name_ar ? s.name_ar : s.name_en)
+  return (
+    <section className="shell mt-14">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-bold">{lang === 'ar' ? 'أقوى الموارد اليوم' : 'Strongest resources today'}</h2>
+        <Link to="/map" className="btn-ghost text-xs">{lang === 'ar' ? 'الخريطة الكاملة' : 'Full map'}</Link>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {(['solar', 'wind'] as const).map((tech) => (
+          <div key={tech} className="card">
+            <div className="text-sm font-semibold">{tech === 'solar' ? t('score_solar') : t('score_wind')}</div>
+            <ol className="mt-3 space-y-1.5">
+              {top(tech).map((s, i) => (
+                <li key={s.iso}>
+                  <Link to={`/country/${s.iso}`} className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs hover:bg-white/6">
+                    <span className="flex items-center gap-2">
+                      <span className="w-4 text-white/35">{i + 1}</span>
+                      <span>{name(s)}</span>
+                    </span>
+                    <span className="num text-white/60">{formatNumber(Number(tech === 'solar' ? s.solar : s.wind), 1, lang)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 export function Home() {
   const { t, lang } = useI18n()
@@ -104,13 +153,13 @@ export function Home() {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Panel title={`${t('score_solar')} · ${t('best_quartile')}`}>
-            <ScoreBar score={score?.solar?.best_quartile_score ?? null} label={`${t('score_solar')} (0–100)`} />
+            <ScoreBar score={score?.solar?.best_quartile_score ?? null} label={`${t('score_solar')} (0–100)`} digits={1} />
             <p className="muted mt-3 text-xs">
               {score?.solar ? `${formatNumber(score.solar.cells, 0, lang)} ${t('cells')} · ${t('confidence')}: ${t(`conf_${score.solar.confidence ?? 'low'}`)}` : t('unavailable')}
             </p>
           </Panel>
           <Panel title={`${t('score_wind')} · ${t('best_quartile')}`}>
-            <ScoreBar score={score?.wind?.best_quartile_score ?? null} label={`${t('score_wind')} (0–100)`} tone="solar" />
+            <ScoreBar score={score?.wind?.best_quartile_score ?? null} label={`${t('score_wind')} (0–100)`} tone="solar" digits={1} />
             <p className="muted mt-3 text-xs">
               {score?.wind ? `${formatNumber(score.wind.cells, 0, lang)} ${t('cells')} · ${t('confidence')}: ${t(`conf_${score.wind.confidence ?? 'low'}`)}` : t('unavailable')}
             </p>
@@ -151,12 +200,14 @@ export function Home() {
         </div>
       </section>
 
+      <TopCountries />
+
       <section className="shell mt-14">
         <div className="glass rounded-2xl p-5">
           <div className="text-xs text-white/50">{t('last_updated')}</div>
           <div className="mt-1 text-sm">
             {carbon.data ? formatDate(carbon.data.meta.fetched_at, lang) : '—'}
-            <span className="muted"> · NASA POWER · Global Solar Atlas · Ember · IRENA · World Bank</span>
+            <span className="muted"> · NASA POWER · Ember · IRENA · World Bank · Natural Earth</span>
           </div>
         </div>
       </section>

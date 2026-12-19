@@ -16,7 +16,7 @@ const dict: Dict = {
   hero_title: { ar: 'فرز موارد الطاقة المتجددة، دولة بدولة', en: 'Renewable resource screening, country by country' },
   hero_sub: {
     ar: 'لكل دولة في العالم: أين تتوفر موارد الشمس والرياح، وكم تكلف الكهرباء، وكم تُوفّر من الكربون. كل رقم مع مصدره وسنته، وموسوم بما هو مقيس وما هو مُنمذج.',
-    en: 'For every country: where solar and wind projects work, what they cost, and what they save in carbon and money. Every figure carries its source and its year.',
+    en: 'For every country: where the solar and wind resource is strongest, what the electricity costs, and what it saves in carbon. Every figure carries its source and its year, and says whether it is measured, computed or modelled.',
   },
   hero_cta: { ar: 'ابدأ بدولة', en: 'Start with a country' },
   hero_cta2: { ar: 'كيف نحسب؟', en: 'How we calculate' },
