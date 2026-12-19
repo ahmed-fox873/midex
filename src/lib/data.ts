@@ -55,6 +55,14 @@ export const useSummary = () => useJson<Summary>(asset('data/summary.json'), REV
 export const useScores = () => useJson<ScoresFile>(asset('data/scores.json'), REVALIDATE)
 export const useCarbon = () => useJson<CarbonFile>(asset('data/carbon.json'), REVALIDATE)
 
+/** One row per country from the map file, enough for the landing page to speak for every technology. */
+export type WorldShape = {
+  iso: string; name_en: string; name_ar: string | null
+  best: 'solar' | 'wind' | 'hydro' | null; best_score: number | null
+  hydro_share: number | null; rankable: boolean
+}
+export const useWorld = () => useJson<{ shapes: WorldShape[] }>(asset('data/world.json'), REVALIDATE)
+
 // Numbers stay in Latin digits in both languages: a scientific figure is read, compared and copied,
 // and Arabic-Indic digits break tabular alignment and copy-paste.
 export function formatNumber(value: number | null | undefined, digits = 0, _lang: 'ar' | 'en' = 'ar'): string {

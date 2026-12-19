@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { formatDate, formatNumber, useCountries, useSummary } from '../lib/data'
+import { formatDate, formatNumber, useCountries, useSummary, useWorld } from '../lib/data'
 import { CountrySearch } from '../components/CountrySearch'
 import { HeroScene } from '../components/HeroScene'
 import { PlantPlanner } from '../components/PlantPlanner'
@@ -12,22 +12,35 @@ export function Home() {
   const ar = lang === 'ar'
   const countries = useCountries()
   const summary = useSummary()
+  const world = useWorld()
   const d = summary.data?.default
   const topRef = useReveal<HTMLDivElement>()
+
+  const shapes = world.data?.shapes ?? []
+  const techCount = { solar: 0, wind: 0, hydro: 0 }
+  let hydroLeader: { name: string; share: number } | null = null
+  for (const sh of shapes) {
+    if (sh.rankable && sh.best) techCount[sh.best] += 1
+    if (sh.hydro_share !== null && sh.hydro_share > 0 && (!hydroLeader || sh.hydro_share > hydroLeader.share)) {
+      hydroLeader = { name: ar ? (sh.name_ar ?? sh.name_en) : sh.name_en, share: sh.hydro_share }
+    }
+  }
+  const solarLead = summary.data?.top.solar?.[0] ?? null
+  const windLead = summary.data?.top.wind?.[0] ?? null
 
   return (
     <div>
       <section className="shell pt-10 sm:pt-16">
         <div className="grid items-center gap-8 lg:grid-cols-[1fr_320px]">
           <div className="rise">
-            <span className="chip">{ar ? 'موقع لمحطة شمسية، بأرقام محسوبة' : 'A site for a solar plant, with computed numbers'}</span>
+            <span className="chip">{ar ? 'شمس ورياح وماء، بأرقام محسوبة' : 'Solar, wind and water, with computed numbers'}</span>
             <h1 className="h-title mt-5">
-              {ar ? 'أين تبني محطة شمسية، وكم تنتج، وكم توفّر؟' : 'Where to build a solar plant, what it produces, what it saves'}
+              {ar ? 'أين تبني محطة شمسية أو ريحية، وكم تنتج، وكم توفّر؟' : 'Where to build a solar or wind plant, what it produces, what it saves'}
             </h1>
             <p className="muted mt-4 max-w-2xl text-base leading-relaxed sm:text-lg">
               {ar
-                ? 'اختر مكانًا، وحدّد سعة المحطة، وسترى تكلفتها، والطاقة التي ستنتجها، والوقود الأحفوري الذي تستبدله، والانبعاثات التي تتجنّبها. كل رقم محسوب من مصدر مفتوح ومكتوب بجانبه من أين جاء.'
-                : 'Pick a place, set the plant size, and see what it costs, how much electricity it produces, how much fossil fuel it displaces, and how much CO2 it avoids. Every figure is computed from an open source, and the source is printed beside it.'}
+                ? 'اختر مكانًا، وحدّد سعة المحطة، وسترى تكلفتها، والطاقة التي ستنتجها، والوقود الأحفوري الذي تستبدله، والانبعاثات التي تتجنّبها. الشمس والرياح تُقاسان لكل دولة ومنطقة، والمائية تُعرض بما تعتمده الدولة فعلًا. كل رقم محسوب من مصدر مفتوح ومكتوب بجانبه من أين جاء.'
+                : 'Pick a place, set the plant size, and see what it costs, how much electricity it produces, how much fossil fuel it displaces, and how much CO2 it avoids. Solar and wind are measured for every country and area; hydro is shown as the share a country already uses. Every figure is computed from an open source, and the source is printed beside it.'}
             </p>
             <div id="search" className="mt-6 max-w-xl">
               {countries.data ? <CountrySearch countries={countries.data} /> : <Skeleton className="h-12" />}
@@ -44,6 +57,56 @@ export function Home() {
           <div className="order-first flex justify-center lg:order-none lg:justify-end">
             <HeroScene className="max-w-[240px] sm:max-w-[280px] lg:max-w-[340px]" />
           </div>
+        </div>
+      </section>
+
+      <section className="shell mt-10">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Link to="/map?tech=solar" className="card group py-4 hover:border-white/20">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">{t('score_solar')}</span>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#fbbf24' }} />
+            </div>
+            <p className="num mt-2 text-2xl font-bold text-leaf-300">{world.data ? formatNumber(techCount.solar, 0, lang) : '—'}</p>
+            <p className="muted mt-1 text-[11px]">{ar ? 'دولة الشمس فيها هي الأنسب' : 'countries where solar ranks first'}</p>
+            {solarLead ? (
+              <p className="mt-2 text-[11px] text-white/70">
+                {ar ? 'الأقوى: ' : 'leading: '}
+                {ar ? (solarLead.name_ar ?? solarLead.name_en) : solarLead.name_en}
+                {solarLead.insolation !== null ? ` · ${formatNumber(solarLead.insolation, 0, lang)} kWh/m²/yr` : ''}
+              </p>
+            ) : null}
+          </Link>
+
+          <Link to="/map?tech=wind" className="card group py-4 hover:border-white/20">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">{t('score_wind')}</span>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#2dd4bf' }} />
+            </div>
+            <p className="num mt-2 text-2xl font-bold text-teal-300">{world.data ? formatNumber(techCount.wind, 0, lang) : '—'}</p>
+            <p className="muted mt-1 text-[11px]">{ar ? 'دولة الرياح فيها هي الأنسب' : 'countries where wind ranks first'}</p>
+            {windLead ? (
+              <p className="mt-2 text-[11px] text-white/70">
+                {ar ? 'الأقوى: ' : 'leading: '}
+                {ar ? (windLead.name_ar ?? windLead.name_en) : windLead.name_en}
+                {windLead.score !== null ? ` · ${formatNumber(windLead.score, 0, lang)}/100` : ''}
+              </p>
+            ) : null}
+          </Link>
+
+          <Link to="/map?tech=hydro" className="card group py-4 hover:border-white/20">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold">{ar ? 'المائية (قائم)' : 'Hydro (existing)'}</span>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#38bdf8' }} />
+            </div>
+            <p className="num mt-2 text-2xl font-bold text-sky-300">{world.data ? formatNumber(techCount.hydro, 0, lang) : '—'}</p>
+            <p className="muted mt-1 text-[11px]">{ar ? 'دولة المائية فيها أكبر حصة من كهربائها' : 'countries where hydro is the largest share'}</p>
+            {hydroLeader ? (
+              <p className="mt-2 text-[11px] text-white/70">
+                {ar ? 'الأعلى: ' : 'highest: '}{hydroLeader.name} · {formatNumber(hydroLeader.share, 0, lang)}%
+              </p>
+            ) : null}
+          </Link>
         </div>
       </section>
 
@@ -66,32 +129,62 @@ export function Home() {
       </section>
 
       <section className="shell mt-14">
-        <div ref={topRef} className="reveal">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-bold">{ar ? 'أقوى أماكن الشمس' : 'Strongest solar places'}</h2>
-              <p className="muted mt-1 text-sm">
-                {ar ? 'مرتّبة بأفضل ٢٥٪ من مساحة كل دولة، لا بأفضل نقطة فيها.' : 'Ranked by the best 25% of each country\u2019s land, not its single best point.'}
-              </p>
+        <div ref={topRef} className="reveal grid gap-8 lg:grid-cols-2">
+          <div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold">{ar ? 'أقوى أماكن الشمس' : 'Strongest solar places'}</h2>
+                <p className="muted mt-1 text-sm">
+                  {ar ? 'مرتّبة بأفضل ٢٥٪ من مساحة كل دولة، لا بأفضل نقطة فيها.' : 'Ranked by the best 25% of each country\u2019s land, not its single best point.'}
+                </p>
+              </div>
+              <Link to="/map?tech=solar" className="btn-ghost text-xs">{ar ? 'الخريطة' : 'Map'}</Link>
             </div>
-            <Link to="/map" className="btn-ghost text-xs">{ar ? 'الخريطة' : 'Map'}</Link>
+
+            <ol className="mt-4 grid gap-2">
+              {(summary.data?.top.solar ?? []).map((c, i) => (
+                <li key={c.iso}>
+                  <Link to={`/country/${c.iso}`} className="card flex items-center justify-between gap-3 py-3 hover:border-white/15">
+                    <span className="flex items-center gap-3">
+                      <span className="num w-6 text-xs text-white/35">{i + 1}</span>
+                      <span className="text-sm font-medium">{ar ? (c.name_ar ?? c.name_en) : c.name_en}</span>
+                    </span>
+                    <span className="num text-sm text-leaf-300">
+                      {c.insolation === null ? t('unavailable') : `${formatNumber(c.insolation, 0, lang)} kWh/m²/yr`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
           </div>
 
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2">
-            {(summary.data?.top.solar ?? []).map((c, i) => (
-              <li key={c.iso}>
-                <Link to={`/country/${c.iso}`} className="card flex items-center justify-between gap-3 py-3 hover:border-white/15">
-                  <span className="flex items-center gap-3">
-                    <span className="num w-6 text-xs text-white/35">{i + 1}</span>
-                    <span className="text-sm font-medium">{ar ? (c.name_ar ?? c.name_en) : c.name_en}</span>
-                  </span>
-                  <span className="num text-sm text-leaf-300">
-                    {c.insolation === null ? t('unavailable') : `${formatNumber(c.insolation, 0, lang)} kWh/m²/yr`}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold">{ar ? 'أقوى أماكن الرياح' : 'Strongest wind places'}</h2>
+                <p className="muted mt-1 text-sm">
+                  {ar ? 'مرتّبة بأفضل ٢٥٪ من مساحة كل دولة، بسرعة رياح ٥٠ مترًا.' : 'Ranked by the best 25% of each country\u2019s land, at 50 m wind speed.'}
+                </p>
+              </div>
+              <Link to="/map?tech=wind" className="btn-ghost text-xs">{ar ? 'الخريطة' : 'Map'}</Link>
+            </div>
+
+            <ol className="mt-4 grid gap-2">
+              {(summary.data?.top.wind ?? []).map((c, i) => (
+                <li key={c.iso}>
+                  <Link to={`/country/${c.iso}`} className="card flex items-center justify-between gap-3 py-3 hover:border-white/15">
+                    <span className="flex items-center gap-3">
+                      <span className="num w-6 text-xs text-white/35">{i + 1}</span>
+                      <span className="text-sm font-medium">{ar ? (c.name_ar ?? c.name_en) : c.name_en}</span>
+                    </span>
+                    <span className="num text-sm text-teal-300">
+                      {c.score === null ? t('unavailable') : `${formatNumber(c.score, 0, lang)}/100`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
 

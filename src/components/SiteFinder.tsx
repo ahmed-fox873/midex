@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n'
 import { asset, formatNumber } from '../lib/data'
-import { plantOutcome } from '../lib/plant'
+import { plantOutcome, solarCf, type Tech } from '../lib/plant'
+import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
 
-type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
+type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; wind_ms?: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
   meta: { country: string; grid_km: number; generated_at: string; constraints: string[] }
   coverage: { land_cells: number; suitable_cells: number; share: number | null }
@@ -21,6 +22,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
   const ar = lang === 'ar'
   const [data, setData] = useState<Sites | null>(null)
   const [missing, setMissing] = useState(false)
+  const [active, setActive] = useState<number | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -42,10 +44,36 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
     seen.add(key)
     return true
   }).slice(0, 10)
+  /** A parcel is labelled with a technology only when both resources are known for it. */
+  const techOf = (b: Block): { tech: Tech; cf: number } | null => {
+    if (typeof b.wind_ms !== 'number' || b.ghi_daily === null) return null
+    const cfSolar = solarCf(b.ghi_daily)
+    const cfWind = capacityFactor(b.wind_ms)
+    if (!(cfSolar > 0) || !(cfWind > 0)) return null
+    return cfWind > cfSolar ? { tech: 'wind', cf: cfWind } : { tech: 'solar', cf: cfSolar }
+  }
+  const outcomeOf = (b: Block) => {
+    const pick = techOf(b)
+    if (!pick) return null
+    return plantOutcome({
+      tech: pick.tech,
+      capacityMw: Math.round(b.area_km2 * MW_PER_KM2),
+      capacityFactor: pick.cf,
+      iso3,
+      gridIntensity,
+    })
+  }
   const project = (lon: number, lat: number) => ({
     x: ((lon + 180) / 360) * data.outline.width,
     y: ((90 - lat) / 180) * data.outline.height,
   })
+  const vb = {
+    x: ((data.bbox[0] + 180) / 360) * data.outline.width - 8,
+    y: ((90 - data.bbox[3]) / 180) * data.outline.height - 8,
+    w: ((data.bbox[2] - data.bbox[0]) / 360) * data.outline.width + 16,
+    h: ((data.bbox[3] - data.bbox[1]) / 180) * data.outline.height + 16,
+  }
+  const vbWidth = Math.max(vb.w, vb.h)
 
   return (
     <section className="mt-8">
@@ -69,7 +97,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
             <svg
-              viewBox={`${((data.bbox[0] + 180) / 360) * data.outline.width - 8} ${((90 - data.bbox[3]) / 180) * data.outline.height - 8} ${((data.bbox[2] - data.bbox[0]) / 360) * data.outline.width + 16} ${((data.bbox[3] - data.bbox[1]) / 180) * data.outline.height + 16}`}
+              viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
               className="w-full"
               role="img"
               aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate sites'}
@@ -77,20 +105,64 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               <path d={data.outline.path} fill="#12301f" stroke="rgba(255,255,255,.18)" strokeWidth="0.6" />
               {top.map((b, i) => {
                 const p = project(b.lon, b.lat)
-                return <circle key={i} cx={p.x} cy={p.y} r={1.1} fill="#34d399" opacity={0.75} />
+                const on = active === i
+                return (
+                  <g key={i} onClick={() => setActive(on ? null : i)} className="cursor-pointer">
+                    <circle cx={p.x} cy={p.y} r={on ? 2.2 : 1.4} fill={on ? '#f4f7f5' : '#34d399'} opacity={on ? 1 : 0.8} />
+                    <circle cx={p.x} cy={p.y} r={vbWidth / 55} fill="transparent" />
+                    <title>{`${b.lat.toFixed(2)}, ${b.lon.toFixed(2)} · ${b.score ?? ''}`}</title>
+                  </g>
+                )
               })}
             </svg>
           </div>
         ) : null}
 
+        {active !== null && top[active] ? (() => {
+          const b = top[active]
+          const pick = techOf(b)
+          const out = outcomeOf(b)
+          return (
+            <div className="mt-4 rounded-xl border border-leaf-400/30 bg-leaf-400/5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="num text-xs text-white/60" dir="ltr">{b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
+                <button onClick={() => setActive(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-3">
+                <div><dt className="text-white/45">{ar ? 'الملاءمة' : 'score'}</dt><dd className="num font-semibold">{b.score ?? t('unavailable')}</dd></div>
+                <div><dt className="text-white/45">{ar ? 'المساحة' : 'area'}</dt><dd className="num">{formatNumber(b.area_km2, 0, lang)} km²</dd></div>
+                <div><dt className="text-white/45">{ar ? 'الإشعاع' : 'irradiance'}</dt><dd className="num">{b.ghi_daily === null ? t('unavailable') : `${formatNumber(b.ghi_daily, 2, lang)} kWh/m²/d`}</dd></div>
+                <div><dt className="text-white/45">{ar ? 'الريح ٥٠ م' : 'wind 50 m'}</dt><dd className="num">{typeof b.wind_ms === 'number' ? `${formatNumber(b.wind_ms, 2, lang)} m/s` : t('unavailable')}</dd></div>
+                <div><dt className="text-white/45">{ar ? 'أقرب خط' : 'nearest line'}</dt><dd className="num">{b.grid_kv ? `${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? 'غير معروف' : 'unknown') : '—'} · {b.grid_km ?? '—'} km</dd></div>
+                <div><dt className="text-white/45">{ar ? 'الطريق' : 'road'}</dt><dd className="num">{b.road_km ?? '—'} km</dd></div>
+                <div><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num">{b.city_km ?? t('unavailable')} km</dd></div>
+                {pick && out ? (
+                  <>
+                    <div><dt className="text-white/45">{ar ? 'أنسب تقنية' : 'best technology'}</dt><dd className="font-semibold">{pick.tech === 'solar' ? t('score_solar') : t('score_wind')}</dd></div>
+                    <div><dt className="text-white/45">{ar ? 'التكلفة' : 'cost'}</dt><dd className="num font-semibold">{formatNumber(out.capexUsdM, 1, lang)} M$</dd></div>
+                    <div><dt className="text-white/45">LCOE</dt><dd className="num">{formatNumber(out.lcoeUsdPerMwh, 1, lang)} $/MWh</dd></div>
+                    <div><dt className="text-white/45">{ar ? 'الطاقة' : 'energy'}</dt><dd className="num">{formatNumber(out.annualGwh, 0, lang)} GWh</dd></div>
+                    <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل' : 'fuel'}</dt><dd className="num">{formatNumber(out.barrelsYear / 1000, 1, lang)}k bbl</dd></div>
+                    <div><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة' : 'avoided CO₂'}</dt><dd className="num text-leaf-300">{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, lang)} t`}</dd></div>
+                  </>
+                ) : null}
+              </dl>
+              {!pick ? <p className="muted mt-2 text-[11px]">{t('unavailable')}</p> : null}
+            </div>
+          )
+        })() : null}
+
         <ol className="mt-4 grid gap-1.5 sm:grid-cols-2">
           {top.map((b, i) => {
-            const annualInsolation = (b.ghi_daily ?? 0) * 365.25
-            const cf = annualInsolation > 0 ? (annualInsolation * 0.8) / 8760 : null
             const capacity = Math.round(b.area_km2 * MW_PER_KM2)
-            const out = plantOutcome({ tech: 'solar', capacityMw: capacity, capacityFactor: cf, iso3, gridIntensity })
+            const pick = techOf(b)
+            const out = outcomeOf(b)
             return (
-              <li key={i} className="rounded-xl border border-white/8 px-3 py-2 text-xs">
+              <li
+                key={i}
+                onClick={() => setActive(active === i ? null : i)}
+                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs ${active === i ? 'border-leaf-400/60 bg-leaf-400/5' : 'border-white/8 hover:border-white/20'}`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="num text-white/50">{i + 1} · {b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
                   <span className="num text-leaf-300">{formatNumber(b.area_km2, 0, lang)} km²</span>
@@ -104,6 +176,11 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                   <span>{ar ? 'مدينة' : 'city'} {b.city_km ?? '—'} km</span>
                   <span className="text-leaf-300">{ar ? 'درجة' : 'score'} {b.score ?? '—'}</span>
                 </div>
+                {pick ? (
+                  <div className="muted mt-1 flex flex-wrap items-center gap-x-3 text-[11px]">
+                    <span className="text-white/70">{pick.tech === 'solar' ? t('score_solar') : t('score_wind')}</span>
+                  </div>
+                ) : null}
                 {out ? (
                   <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
                     <span>{capacity} MW · {formatNumber(out.capexUsdM, 0, lang)} M$</span>
