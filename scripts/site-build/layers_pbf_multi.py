@@ -18,6 +18,9 @@ os.makedirs(OUT, exist_ok=True)
 POWER_LINE = {'line', 'minor_line', 'cable'}
 ROADS = {'motorway', 'trunk', 'primary', 'secondary'}
 ALIASES = {'PSE': 'PSX'}
+# Natural Earth 110m leaves out the smallest states, so an island state is clipped by its own
+# bounding box instead: it cannot pick up a neighbour's infrastructure that way.
+BBOXES = {'BHR': (50.35, 25.75, 50.70, 26.32)}
 
 
 def volts(tag):
@@ -47,7 +50,11 @@ def rings_for(iso):
     return out
 
 
-def inside(lon, lat, rings):
+def inside(lon, lat, rings, bbox=None):
+    if not rings:
+        if not bbox:
+            return False
+        return bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]
     hit = False
     for ring in rings:
         n = len(ring)
@@ -61,6 +68,20 @@ def inside(lon, lat, rings):
     return hit
 
 
+def extract_date(url):
+    """Geofabrik's own Last-Modified, so a layer file says which snapshot it describes."""
+    if not url:
+        return None
+    try:
+        import urllib.request
+        req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'MidexSitingResearch/1.0'})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return r.headers.get('Last-Modified')
+    except Exception as e:
+        print('extract date unavailable:', str(e)[:120], flush=True)
+        return None
+
+
 def thin(coords, step):
     out = [coords[0]]
     for lon, lat in coords[1:-1]:
@@ -72,28 +93,46 @@ def thin(coords, step):
 
 
 def filter_to_layers(path, out):
-    """A first pass that keeps only the objects this job needs, so the location pass stays cheap."""
+    """A first pass that keeps only the objects this job needs, so the location pass stays cheap.
+
+    The nodes a kept way references have to come along, or the ways arrive with no coordinates and
+    the power lines and roads silently disappear from the file.
+    """
     if os.path.exists(out):
         return out
-    writer = osmium.SimpleWriter(out)
-    for obj in osmium.FileProcessor(path, osmium.osm.WAY | osmium.osm.NODE):
+    ways, refs = [], set()
+    for obj in osmium.FileProcessor(path, osmium.osm.WAY):
         tags = obj.tags
-        keep = (tags.get('power') in POWER_LINE or tags.get('power') == 'substation'
-                or tags.get('highway') in ROADS or tags.get('place') in ('city', 'town'))
+        if (tags.get('power') in POWER_LINE or tags.get('power') == 'substation'
+                or tags.get('highway') in ROADS):
+            # the iterator's objects are only valid while it is on them
+            ways.append((obj.id, dict(tags), [nr.ref for nr in obj.nodes]))
+            refs.update(nr.ref for nr in obj.nodes)
+    writer = osmium.SimpleWriter(out)
+    for obj in osmium.FileProcessor(path, osmium.osm.NODE):
+        tags = obj.tags
+        keep = (tags.get('power') == 'substation' or tags.get('place') in ('city', 'town')
+                or obj.id in refs)
         if keep:
-            writer.add(obj)
+            writer.add_node(obj)
+    for wid, tags, nodes in ways:
+        writer.add_way(osmium.osm.mutable.Way(id=wid, tags=tags, nodes=nodes))
     writer.close()
     return out
 
 
 def main(path, isos):
     polys = {iso: rings_for(iso) for iso in isos}
+    boxes = {iso: BBOXES.get(iso) for iso in isos}
+    missing = [iso for iso, r in polys.items() if not r and not BBOXES.get(iso)]
+    if missing:
+        print('no polygon and no bbox for:', ' '.join(missing), flush=True)
     data = {iso: {'lines': [], 'subs': [], 'roads': [], 'cities': []} for iso in isos}
     t0 = time.time()
     small = filter_to_layers(path, path.replace('.osm.pbf', '-layers.osm.pbf'))
     print('filtered to', round(os.path.getsize(small) / 1e6, 1), 'MB in', round(time.time() - t0), 's', flush=True)
     fp = osmium.FileProcessor(small, osmium.osm.WAY | osmium.osm.NODE).with_locations()
-    stamp = None
+    stamp = extract_date(sys.argv[0] and os.environ.get('EXTRACT_URL') or None)
     for obj in fp:
         tags = obj.tags
         if obj.is_node():
@@ -103,7 +142,7 @@ def main(path, isos):
                 continue
             lon, lat = obj.location.lon, obj.location.lat
             for iso in isos:
-                if not inside(lon, lat, polys[iso]):
+                if not inside(lon, lat, polys[iso], boxes[iso]):
                     continue
                 if is_sub:
                     data[iso]['subs'].append([round(lon, 3), round(lat, 3), volts(tags.get('voltage'))])
@@ -121,7 +160,7 @@ def main(path, isos):
         mid = coords[len(coords) // 2]
         owner = None
         for iso in isos:
-            if inside(mid[0], mid[1], polys[iso]):
+            if inside(mid[0], mid[1], polys[iso], boxes[iso]):
                 owner = iso
                 break
         if owner is None:
