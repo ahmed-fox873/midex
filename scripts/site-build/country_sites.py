@@ -525,7 +525,8 @@ if __name__ == '__main__':
             done.append(res)
             print(f'{iso}: ok blocks={res["blocks"]} coverage={res["coverage"]}% in {res["seconds"]}s', flush=True)
         else:
-            update_index({'iso3': iso, 'status': 'failed', 'reason': err})
+            # a country that did not build must never appear in the manifest: anything reading it
+            # would mark the country as having parcel data it does not have
             failed.append((iso, err))
             print(f'{iso}: FAILED {err}', flush=True)
     print('done:', [d['iso3'] for d in done])
