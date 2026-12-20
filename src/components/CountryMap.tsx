@@ -72,7 +72,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
 
       const lineFeats = (layers?.lines ?? []).map((l) => ({
         type: 'Feature' as const,
-        properties: { v: l.v, kv: l.v ?? -1 },
+        properties: { v: l.v, kv: l.v == null ? -1 : l.v / 1000 },
         geometry: { type: 'LineString' as const, coordinates: l.p },
       }))
       const roadFeats = (layers?.roads ?? []).map((r) => ({
@@ -94,13 +94,13 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         type: 'line',
         source: 'grid',
         layout: { visibility: show.grid ? 'visible' : 'none' },
-        paint: { 'line-color': VOLT, 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 9, 2] },
+        paint: { 'line-color': VOLT, 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.1, 6, 1.6, 9, 2.6, 12, 3.6] },
       })
       m.addSource('subs', {
         type: 'geojson',
         data: {
           type: 'FeatureCollection',
-          features: (layers?.substations ?? []).map(([lon, lat, v]) => ({ type: 'Feature' as const, properties: { v, kv: v ?? -1 }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
+          features: (layers?.substations ?? []).map(([lon, lat, v]) => ({ type: 'Feature' as const, properties: { v, kv: v == null ? -1 : v / 1000 }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
         },
       })
       m.addLayer({
@@ -108,7 +108,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         type: 'circle',
         source: 'subs',
         layout: { visibility: show.grid ? 'visible' : 'none' },
-        paint: { 'circle-color': VOLT, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 1.6, 9, 4] },
+        paint: { 'circle-color': VOLT, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2, 9, 4.4], 'circle-stroke-color': '#04140f', 'circle-stroke-width': 0.6 },
       })
       m.addSource('cities', {
         type: 'geojson',
