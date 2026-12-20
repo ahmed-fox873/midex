@@ -37,6 +37,7 @@ export function MapPage() {
   })
   const [selected, setSelected] = useState<Shape | null>(null)
   const [mark, setMark] = useState<Mark | null>(null)
+  const [layers, setLayers] = useState({ grid: true, roads: false, cities: true })
   const [capacityMw, setCapacityMw] = useState(50)
   const sites = useSiteIndex()
   const ready = (iso: string) => Boolean(sites.data?.countries?.[iso])
@@ -121,12 +122,26 @@ export function MapPage() {
           ) : (
             <WorldMap
               tech={tech}
+              layers={layers}
               selectedIso={selected?.iso ?? null}
               ar={ar}
               onSelectCountry={selectIso}
               onPickMark={(m) => { setMark(m); setSelected(null) }}
             />
           )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {([['grid', ar ? 'الشبكة' : 'Grid'], ['roads', ar ? 'الطرق' : 'Roads'], ['cities', ar ? 'المدن' : 'Cities']] as ['grid' | 'roads' | 'cities', string][]).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setLayers((s2) => ({ ...s2, [k]: !s2[k] }))}
+                className={`rounded-lg px-2.5 py-1 text-[11px] ${layers[k] ? 'bg-leaf-400/20 text-leaf-200' : 'border border-white/12 text-white/50'}`}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="ms-1 text-[10px] text-white/40">{ar ? 'تظهر عند التقريب على دولة' : 'appear when you zoom into a country'}</span>
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 text-xs">

@@ -10,9 +10,19 @@ type Props = {
   tech: 'all' | 'solar' | 'wind'
   selectedIso: string | null
   ar: boolean
+  layers: { grid: boolean; roads: boolean; cities: boolean }
   onSelectCountry: (iso: string) => void
   onPickMark: (m: Mark | null) => void
 }
+
+type LayerFile = {
+  lines: { p: [number, number][]; v: number | null }[]
+  substations: [number, number, number | null][]
+  roads: { p: [number, number][]; k: string | null }[]
+  cities: [number, number, string, string][]
+}
+
+const VOLT = ['case', ['<', ['get', 'kv'], 0], '#7c8a85', ['>=', ['get', 'kv'], 300], '#fbbf24', ['>=', ['get', 'kv'], 100], '#2dd4bf', '#94a3b8'] as unknown as maplibregl.ExpressionSpecification
 
 /** Suitability ramp, weakest to strongest, the same one the legend shows. */
 const RAMP = ['#b91c1c', '#ea580c', '#eab308', '#84cc16', '#16a34a']
@@ -68,11 +78,13 @@ type Points = { meta: { source: string; generated_at: string }; solar: Cell[]; w
  * suitable it is, so Egypt's wind corridor and its solar desert are both visible at once. Tapping a
  * mark is what opens its numbers; nothing is printed in a list underneath.
  */
-export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }: Props) {
+export function WorldMap({ tech, selectedIso, ar, layers, onSelectCountry, onPickMark }: Props) {
   const box = useRef<HTMLDivElement | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const cb = useRef({ onSelectCountry, onPickMark })
   cb.current = { onSelectCountry, onPickMark }
+  const layersRef = useRef(layers)
+  layersRef.current = layers
 
   useEffect(() => {
     if (!box.current || map.current) return
@@ -158,8 +170,75 @@ export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }:
           })
         }
         fitWorld()
+        void loadCountryLayers()
       })
     })
+
+    /**
+     * The grid, the roads and the cities only exist per country, so the map loads the country in view
+     * when it is zoomed in far enough to be useful, and leaves the world view clean.
+     */
+    let loadedIso: string | null = null
+    const empty = { type: 'FeatureCollection' as const, features: [] as unknown[] }
+    const ensureSources = () => {
+      for (const id of ['wgrid', 'wroads', 'wcities', 'wsubs']) {
+        if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: empty as GeoJSON.FeatureCollection })
+      }
+      if (!m.getLayer('wroads')) {
+        m.addLayer({ id: 'wroads', type: 'line', source: 'wroads', paint: { 'line-color': '#8fa39b', 'line-opacity': 0.45, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 9, 1.6] } })
+      }
+      if (!m.getLayer('wgrid')) {
+        m.addLayer({ id: 'wgrid', type: 'line', source: 'wgrid', paint: { 'line-color': VOLT, 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 9, 2.4] } })
+      }
+      if (!m.getLayer('wsubs')) {
+        m.addLayer({ id: 'wsubs', type: 'circle', source: 'wsubs', paint: { 'circle-color': VOLT, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.8, 9, 3.6] } })
+      }
+      if (!m.getLayer('wcities')) {
+        m.addLayer({ id: 'wcities', type: 'circle', source: 'wcities', paint: { 'circle-color': '#f4f7f5', 'circle-opacity': 0.6, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.4, 9, 3] } })
+      }
+      applyLayerVisibility()
+    }
+
+    const loadCountryLayers = async () => {
+      if (m.getZoom() < 4.5) return
+      const centre = m.getCenter()
+      const hit = m.queryRenderedFeatures(m.project(centre), { layers: ['country-hit'] })[0]
+      const iso = hit ? String(hit.properties?.iso) : null
+      if (!iso || iso === loadedIso) return
+      loadedIso = iso
+      ensureSources()
+      try {
+        const res = await fetch(asset(`data/layers/${iso}.json`), { cache: 'no-store' })
+        if (!res.ok) throw new Error(String(res.status))
+        const d = (await res.json()) as LayerFile
+        ;(m.getSource('wgrid') as maplibregl.GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: d.lines.map((l) => ({ type: 'Feature' as const, properties: { kv: l.v == null ? -1 : l.v / 1000 }, geometry: { type: 'LineString' as const, coordinates: l.p } })),
+        })
+        ;(m.getSource('wsubs') as maplibregl.GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: d.substations.map(([lon, lat, v]) => ({ type: 'Feature' as const, properties: { kv: v == null ? -1 : v / 1000 }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
+        })
+        ;(m.getSource('wroads') as maplibregl.GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: d.roads.map((r) => ({ type: 'Feature' as const, properties: { k: r.k }, geometry: { type: 'LineString' as const, coordinates: r.p } })),
+        })
+        ;(m.getSource('wcities') as maplibregl.GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: d.cities.map(([lon, lat, name]) => ({ type: 'Feature' as const, properties: { name }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
+        })
+      } catch {
+        loadedIso = null
+      }
+    }
+
+    const applyLayerVisibility = () => {
+      const want: [string, boolean][] = [['wgrid', layersRef.current.grid], ['wsubs', layersRef.current.grid], ['wroads', layersRef.current.roads], ['wcities', layersRef.current.cities]]
+      for (const [id, on] of want) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+    }
+    layersRef.current = layers
+
+    m.on('moveend', () => { void loadCountryLayers() })
 
     m.on('click', (e) => {
       // a mark is one or two pixels wide at world zoom, so a finger gets a tolerance and the nearest
@@ -218,6 +297,18 @@ export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }:
     if (m.loaded()) apply()
     else m.once('load', apply)
   }, [tech])
+
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const apply = () => {
+      for (const [id, on] of [['wgrid', layers.grid], ['wsubs', layers.grid], ['wroads', layers.roads], ['wcities', layers.cities]] as [string, boolean][]) {
+        if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+      }
+    }
+    if (m.loaded()) apply()
+    else m.once('load', apply)
+  }, [layers])
 
   useEffect(() => {
     const m = map.current
