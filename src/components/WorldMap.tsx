@@ -49,6 +49,9 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
       renderWorldCopies: true,
     })
     map.current = m
+    // the whole world has to be visible on a phone, not a crop of it
+    const fitWorld = () => m.fitBounds([[-178, -56], [178, 76]], { animate: false, padding: 4 })
+    fitWorld()
     m.touchZoomRotate.disableRotation()
     m.keyboard.disableRotation()
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
@@ -128,7 +131,10 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
       })
     }
 
-    const ro = new ResizeObserver(() => m.resize())
+    const ro = new ResizeObserver(() => {
+      m.resize()
+      if (m.getZoom() < 1.05) fitWorld()
+    })
     ro.observe(box.current)
     return () => {
       ro.disconnect()
