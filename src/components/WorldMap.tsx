@@ -40,7 +40,8 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
       },
       center: [18, 16],
       zoom: 1.2,
-      minZoom: 0.7,
+      // a phone is narrower than the world, so the overview zoom has to go below the usual floor
+      minZoom: -1,
       maxZoom: 9,
       attributionControl: false,
       dragRotate: false,
@@ -49,8 +50,15 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
       renderWorldCopies: true,
     })
     map.current = m
-    // the whole world has to be visible on a phone, not a crop of it
-    const fitWorld = () => m.fitBounds([[-178, -56], [178, 76]], { animate: false, padding: 4 })
+    // the whole world has to be visible on a phone, not a crop of it, and the map must not snap back
+    // to the overview once someone has moved it themselves
+    let userMoved = false
+    m.on('dragstart', () => { userMoved = true })
+    m.on('zoomstart', (e) => { if ((e as { originalEvent?: unknown }).originalEvent) userMoved = true })
+    const fitWorld = () => {
+      if (userMoved || !box.current || box.current.clientWidth < 40) return
+      m.fitBounds([[-178, -56], [178, 76]], { animate: false, padding: 4 })
+    }
     fitWorld()
     m.touchZoomRotate.disableRotation()
     m.keyboard.disableRotation()
@@ -103,6 +111,7 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
               return { type: 'Feature' as const, properties: { iso: f.properties?.iso }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } }
             })
           ;(m.getSource('ready') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: feats })
+          fitWorld()
         })
     })
 
@@ -133,7 +142,7 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
 
     const ro = new ResizeObserver(() => {
       m.resize()
-      if (m.getZoom() < 1.05) fitWorld()
+      fitWorld()
     })
     ro.observe(box.current)
     return () => {
