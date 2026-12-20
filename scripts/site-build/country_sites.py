@@ -276,6 +276,12 @@ def stage_extract(iso3):
         return 'not in Natural Earth or admin-1'
     source = os.environ.get('OSM_SOURCE', 'auto')
     # a large extract is pre-reduced by pbf_screen_split.py into /tmp/screen/<ISO3>/small.osm.pbf
+    halves = [os.path.join('/tmp/screen', iso3, f'stage-{h}.json') for h in ('west', 'east')]
+    if all(os.path.exists(h) for h in halves):
+        parts = [json.load(open(h)) for h in halves]
+        combined = {k: sum((p[k] for p in parts), []) for k in ('excl', 'grid', 'roads', 'cities')}
+        write_stage(stage_path(iso3), {**combined, 'source': 'Geofabrik extract, reduced in halves', 'failed_tiles': []})
+        return None
     small = os.path.join('/tmp/screen', iso3, 'small.osm.pbf')
     if os.path.exists(small):
         excl, grid, roads, cities = extract_osm(small)
