@@ -255,6 +255,15 @@ os.makedirs(STAGE, exist_ok=True)
 def stage_path(iso3):
     return os.path.join(STAGE, f'{iso3}.osm.json')
 
+
+def write_stage(path, data):
+    """Write the staged extract atomically: a run killed mid-write used to leave a half-written JSON
+    that every later run then failed to parse."""
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as fh:
+        json.dump(data, fh)
+    os.replace(tmp, path)
+
 def stage_extract(iso3):
     """Stage the screens and the network for one country.
 
@@ -266,6 +275,15 @@ def stage_extract(iso3):
     if not meta:
         return 'not in Natural Earth or admin-1'
     source = os.environ.get('OSM_SOURCE', 'auto')
+    # a large extract is pre-reduced by pbf_screen_split.py into /tmp/screen/<ISO3>/small.osm.pbf
+    small = os.path.join('/tmp/screen', iso3, 'small.osm.pbf')
+    if os.path.exists(small):
+        excl, grid, roads, cities = extract_osm(small)
+        if not grid and not roads:
+            return 'reduced extract returned no grid or roads'
+        write_stage(stage_path(iso3), {'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities,
+                                       'source': 'Geofabrik extract, reduced', 'failed_tiles': []})
+        return None
     if source in ('auto', 'pbf'):
         path, err = download_pbf(iso3, meta.get('iso2'))
         if path:
@@ -273,8 +291,8 @@ def stage_extract(iso3):
                 excl, grid, roads, cities = extract_osm(path)
                 if not grid and not roads:
                     return 'extract returned no grid or roads'
-                json.dump({'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities,
-                           'source': 'Geofabrik extract', 'failed_tiles': []}, open(stage_path(iso3), 'w'))
+                write_stage(stage_path(iso3), {'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities,
+                                               'source': 'Geofabrik extract', 'failed_tiles': []})
                 return None
             except Exception as e:
                 # a truncated extract fails the same way every time, so it is discarded here
@@ -293,7 +311,7 @@ def stage_extract(iso3):
     if not data['grid'] and not data['roads']:
         return 'overpass returned nothing'
     data['failed_tiles'] = []
-    json.dump(data, open(stage_path(iso3), 'w'))
+    write_stage(stage_path(iso3), data)
     return None
 
 def wind_cells(minLon, minLat, maxLon, maxLat):
@@ -321,7 +339,12 @@ def build(iso3, deadline):
         err = stage_extract(iso3)
         if err:
             return None, err
-    staged = json.load(open(stage_path(iso3)))
+    try:
+        staged = json.load(open(stage_path(iso3)))
+    except Exception:
+        # a half-written stage is worthless; drop it and stage again on the next run
+        os.remove(stage_path(iso3))
+        return None, 'staged extract was unreadable, removed'
     excl, grid, roads, cities = staged['excl'], staged['grid'], staged['roads'], staged['cities']
 
     minLon, minLat, maxLon, maxLat = meta['bbox']
