@@ -62,6 +62,7 @@ export type WorldShape = {
   iso: string; name_en: string; name_ar: string | null
   best: 'solar' | 'wind' | 'hydro' | null; best_score: number | null
   hydro_share: number | null; rankable: boolean
+  solar_cells: number; wind_cells: number
 }
 export const useWorld = () => useJson<{ shapes: WorldShape[] }>(asset('data/world.json'), REVALIDATE)
 
