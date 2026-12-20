@@ -80,9 +80,9 @@ def build(iso):
         pts = thin(item['p'], 0.05)
         if len(pts) >= 2:
             lines.append({'p': pts, 'v': item['v']})
-    lines = lines[:6000]
+    lines = lines[:4000]
     road_polys = [thin(p, 0.08) for p in join(roads, ROAD_GAP)]
-    road_polys = [p for p in road_polys if len(p) >= 2][:8000]
+    road_polys = [p for p in road_polys if len(p) >= 2][:3000]
     payload = {
         'meta': {
             'country': iso,
