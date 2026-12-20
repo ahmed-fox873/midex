@@ -254,7 +254,8 @@ def stage_extract(iso3):
     budget = float(os.environ.get('EXTRACT_BUDGET', '45'))
     data, failed = overpass.extract(meta['bbox'], cache_key=iso3, budget_s=budget)
     if failed:
-        return f'{len(failed)} of {len(failed) + 1} tiles still to fetch; run again'
+        first = failed[0]
+        return f'{len(failed)} of {len(failed) + 1} tiles still to fetch; first {first["tile"]}: {first["error"]}'
     if not data['grid'] and not data['roads']:
         return 'overpass returned nothing'
     data['failed_tiles'] = []

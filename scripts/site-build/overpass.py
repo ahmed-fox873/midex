@@ -154,7 +154,17 @@ def extract(bbox, tile_deg=6.0, cache_key=None, budget_s=None, cache_dir=None):
     os.makedirs(cache_dir, exist_ok=True)
     started = time.time()
     excl, grid, roads, cities, failed = [], [], [], [], []
+    work = []
+    def expand(t, depth=0):
+        if depth < 3 and _span(t) > 1.4 and _dense(cache_key, t, cache_dir):
+            q = tile_deg / (2 ** (depth + 1))
+            for sub in tiles_for(t, q):
+                expand(sub, depth + 1)
+            return
+        work.append(t)
     for t in tiles_for(bbox, tile_deg):
+        expand(t)
+    for t in work:
         name = f"{cache_key or 'tile'}-{round(t[0],2)}_{round(t[1],2)}.json"
         path = os.path.join(cache_dir, name)
         part = None
@@ -179,11 +189,11 @@ def extract(bbox, tile_deg=6.0, cache_key=None, budget_s=None, cache_dir=None):
                 failed.append({'tile': t, 'error': 'not fetched yet (budget)'})
                 continue
             payload, err = fetch(t)
-            if err and 'truncated' in str(err) and _span(t) > 2.5:
+            if err and 'truncated' in str(err) and _span(t) > 1.4:
+                # mark it and stop here: its quarters are picked up by the next call, so the budget is
+                # never spent on four fetches that cannot all finish
                 mark_dense(cache_key, t, cache_dir)
-                sub, sub_failed = extract(t, tile_deg=tile_deg / 2, cache_key=cache_key, budget_s=None, cache_dir=cache_dir)
-                failed.extend(sub_failed)
-                excl += sub['excl']; grid += sub['grid']; roads += sub['roads']; cities += sub['cities']
+                failed.append({'tile': t, 'error': 'too large, splitting into quarters'})
                 continue
             if err:
                 failed.append({'tile': t, 'error': err})
