@@ -162,7 +162,21 @@ export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }:
     })
 
     m.on('click', (e) => {
-      const hit = m.queryRenderedFeatures(e.point, { layers: ['marks-solar', 'marks-wind'] })[0]
+      // a mark is one or two pixels wide at world zoom, so a finger gets a tolerance and the nearest
+      // mark inside it wins; otherwise tapping a dot on a phone would be a game of chance
+      const pad = 14
+      const near = m.queryRenderedFeatures(
+        [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]],
+        { layers: ['marks-solar', 'marks-wind'] },
+      )
+      const ranked = near
+        .map((f) => {
+          const g = f.geometry as GeoJSON.Point
+          const p = m.project(g.coordinates as [number, number])
+          return { f, d: Math.hypot(p.x - e.point.x, p.y - e.point.y) }
+        })
+        .sort((a, b) => a.d - b.d)
+      const hit = ranked[0]?.f
       if (hit) {
         const p = hit.properties ?? {}
         cb.current.onPickMark({
