@@ -5,6 +5,7 @@ import { plantOutcome, solarCf, type Tech } from '../lib/plant'
 import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
+import { CountryMap } from './CountryMap'
 
 type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; wind_ms?: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
@@ -100,17 +101,6 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
     return o ? { tech: o.cheaper.tech, cf: o.cheaper.cf } : null
   }
   const outcomeOf = (b: Block) => optionsOf(b)?.cheaper.out ?? null
-  const project = (lon: number, lat: number) => ({
-    x: ((lon + 180) / 360) * data.outline.width,
-    y: ((90 - lat) / 180) * data.outline.height,
-  })
-  const vb = {
-    x: ((data.bbox[0] + 180) / 360) * data.outline.width - 8,
-    y: ((90 - data.bbox[3]) / 180) * data.outline.height - 8,
-    w: ((data.bbox[2] - data.bbox[0]) / 360) * data.outline.width + 16,
-    h: ((data.bbox[3] - data.bbox[1]) / 180) * data.outline.height + 16,
-  }
-  const vbWidth = Math.max(vb.w, vb.h)
 
   return (
     <section className="mt-8">
@@ -156,74 +146,17 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
 
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
-            <svg
-              viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-              className="w-full"
-              role="img"
-              aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate sites'}
-            >
-              <path d={data.outline.path} fill="#12301f" stroke="rgba(255,255,255,.18)" strokeWidth="0.6" />
-              {layers && show.roads
-                ? layers.roads.map((r, i) => (
-                    <polyline
-                      key={`r${i}`}
-                      points={r.p.map(([lon, lat]) => { const q = project(lon, lat); return `${q.x},${q.y}` }).join(' ')}
-                      fill="none"
-                      stroke="#8fa39b"
-                      strokeWidth={0.3}
-                      opacity={0.45}
-                    />
-                  ))
-                : null}
-              {layers && show.grid
-                ? layers.lines.map((l, i) => (
-                    <polyline
-                      key={`l${i}`}
-                      points={l.p.map(([lon, lat]) => { const q = project(lon, lat); return `${q.x},${q.y}` }).join(' ')}
-                      fill="none"
-                      stroke={VOLT_COLOR(l.v)}
-                      strokeWidth={0.45}
-                      opacity={0.85}
-                    />
-                  ))
-                : null}
-              {layers && show.grid
-                ? layers.substations.map(([lon, lat, v], i) => {
-                    const q = project(lon, lat)
-                    return <rect key={`s${i}`} x={q.x - 0.45} y={q.y - 0.45} width={0.9} height={0.9} fill={VOLT_COLOR(v)} opacity={0.9} />
-                  })
-                : null}
-              {layers && show.cities
-                ? layers.cities.map(([lon, lat, name], i) => {
-                    const q = project(lon, lat)
-                    return (
-                      <circle key={`c${i}`} cx={q.x} cy={q.y} r={0.5} fill="#f4f7f5" opacity={0.65}>
-                        <title>{name || ''}</title>
-                      </circle>
-                    )
-                  })
-                : null}
-              {data.blocks.map((b, i) => {
-                const p = project(b.lon, b.lat)
-                const on = activeBlock === b
-                const listed = top.includes(b)
-                return (
-                  <g key={i} onClick={() => setActiveBlock(on ? null : b)} className="cursor-pointer">
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={on ? 2.2 : listed ? 1.5 : data.blocks.length > 200 ? 0.9 : 1.1}
-                      fill={on ? '#f4f7f5' : '#34d399'}
-                      opacity={on ? 1 : listed ? 0.95 : 0.6}
-                      stroke={listed && !on ? '#04140f' : 'none'}
-                      strokeWidth={0.4}
-                    />
-                    <circle cx={p.x} cy={p.y} r={vbWidth / 70} fill="transparent" />
-                    <title>{`${b.lat.toFixed(2)}, ${b.lon.toFixed(2)} · ${b.score ?? ''}`}</title>
-                  </g>
-                )
-              })}
-            </svg>
+            <CountryMap
+              iso3={iso3}
+              bbox={data.bbox}
+              blocks={data.blocks}
+              listed={top}
+              active={activeBlock}
+              layers={layers}
+              show={show}
+              ar={ar}
+              onPick={(b) => setActiveBlock(b)}
+            />
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
