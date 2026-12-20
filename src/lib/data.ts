@@ -50,7 +50,13 @@ export type Summary = {
          wind: { iso: string; name_en: string; name_ar: string | null; score: number | null; insolation: number | null }[] }
 }
 
-export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
+declare const __BUILD_ID__: string
+
+/** A data URL that cannot be served from an older build's cache. */
+export const asset = (path: string) => {
+  const url = `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
+  return url.includes('?') ? `${url}&v=${__BUILD_ID__}` : `${url}?v=${__BUILD_ID__}`
+}
 
 export const useCountries = () => useJson<Country[]>(asset('data/countries.json'), REVALIDATE)
 export const useSummary = () => useJson<Summary>(asset('data/summary.json'), REVALIDATE)
