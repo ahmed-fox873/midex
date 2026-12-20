@@ -112,6 +112,13 @@ export function Home() {
             ) : null}
           </Link>
         </div>
+        {/* The rule behind the three counters, in the page itself: a reader has to be able to see
+            which countries 70 and 37 count, and that it is not the report's one-degree population. */}
+        <p className="muted mt-3 text-[11px] leading-relaxed">
+          {ar
+            ? 'كل دولة تُحسب مرة واحدة، تحت موردها الأقوى. خلايا الشمس على شبكة ناسا بدرجة واحدة، وخلايا الرياح ٠٫٥°×٠٫٦٢٥°، ولا تُحسب الدولة إلا إذا وقع داخل حدودها ١٦ خلية على الأقل من التقنية التي تتفوّق فيها. الدول التي لا درجة لها لا تُحسب.'
+            : 'Each country is counted once, under its stronger resource. Solar cells are 1° NASA POWER cells, wind cells are 0.5°×0.625°, and a country is counted only when at least 16 cells of its winning technology fall inside its border. Countries with no score are not counted.'}
+        </p>
       </section>
 
       <section className="shell mt-10">
