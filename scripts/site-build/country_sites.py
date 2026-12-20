@@ -129,7 +129,8 @@ def extract_osm(path):
         ('boundary', 'protected_area'): 'protected', ('boundary', 'national_park'): 'protected',
         ('leisure', 'nature_reserve'): 'protected', ('aeroway', 'aerodrome'): 'excluded', ('military', 'danger_area'): 'excluded',
         ('landuse', 'farmland'): 'farmland', ('landuse', 'orchard'): 'farmland', ('landuse', 'vineyard'): 'farmland',
-        ('landuse', 'meadow'): 'farmland', ('landuse', 'grass'): 'farmland',
+        # meadow and grass are grazing land, not cropland: counted as available since rule v2
+
     }
     GRID = {'line', 'minor_line', 'cable'}
     ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link'}
@@ -533,7 +534,8 @@ def build(iso3, deadline):
         'meta': {
             'country': iso3, 'grid_km': round(step * 111.32, 1),
             'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-            'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland', 'osm other', 'osm protected (incomplete)'],
+            'screen_rule': 'v2',
+            'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland (cropland only; meadow and grass count as available rangeland)', 'osm other', 'osm protected (incomplete)'],
             'sources': {'land': 'Natural Earth 110m, public domain', 'slope': 'AWS Terrain Tiles (Mapzen terrarium), public',
                         'exclusions': 'OpenStreetMap via Geofabrik, ODbL', 'resource': 'NASA POWER climatology 2001-2025, 1 degree'},
             'terrain_zoom': z, 'tiles': tiles,

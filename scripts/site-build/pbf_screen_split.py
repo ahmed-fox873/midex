@@ -91,12 +91,35 @@ def nodes(iso, chunks):
         print(os.path.basename(out), n, round(time.time() - t0), 's', flush=True)
 
 
+def places(iso, chunks):
+    """Keep city and town points: the reduction otherwise carries only nodes that ways reference, and
+    the parcel card then has no nearest city to name."""
+    p = paths(iso)
+    out = os.path.join(p['dir'], 'places.osm.pbf')
+    if os.path.exists(out):
+        print('have places', flush=True)
+        return
+    w = osmium.SimpleWriter(out)
+    n = 0
+    for chunk in chunks:
+        for obj in osmium.FileProcessor(chunk, osmium.osm.NODE):
+            if obj.tags.get('place') in ('city', 'town'):
+                w.add_node(obj)
+                n += 1
+    w.close()
+    print('places', n, flush=True)
+
+
 def merge(iso):
     p = paths(iso)
     t0 = time.time()
     if os.path.exists(p['small']):
         os.remove(p['small'])
     w = osmium.SimpleWriter(p['small'])
+    place_file = os.path.join(p['dir'], 'places.osm.pbf')
+    if os.path.exists(place_file):
+        for obj in osmium.FileProcessor(place_file, osmium.osm.NODE):
+            w.add_node(obj)
     for f in sorted(glob.glob(os.path.join(p['dir'], 'part-*-nodes.osm.pbf'))):
         for obj in osmium.FileProcessor(f, osmium.osm.NODE):
             w.add_node(obj)
@@ -112,5 +135,7 @@ if __name__ == '__main__':
         ways(sys.argv[2])
     elif cmd == 'nodes':
         nodes(sys.argv[2], sys.argv[3:])
+    elif cmd == 'places':
+        places(sys.argv[2], sys.argv[3:])
     elif cmd == 'merge':
         merge(sys.argv[2])

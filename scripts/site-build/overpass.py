@@ -25,7 +25,7 @@ KIND = {
     ('landuse', 'residential'): 'urban', ('landuse', 'industrial'): 'urban', ('landuse', 'commercial'): 'urban',
     ('landuse', 'retail'): 'urban', ('landuse', 'landfill'): 'urban', ('landuse', 'quarry'): 'excluded',
     ('landuse', 'farmland'): 'farmland', ('landuse', 'orchard'): 'farmland', ('landuse', 'vineyard'): 'farmland',
-    ('landuse', 'meadow'): 'farmland', ('landuse', 'grass'): 'farmland',
+    # meadow and grass are grazing land, not cropland: counted as available since rule v2
     ('boundary', 'protected_area'): 'protected', ('boundary', 'national_park'): 'protected',
     ('leisure', 'nature_reserve'): 'protected', ('aeroway', 'aerodrome'): 'excluded',
 }
