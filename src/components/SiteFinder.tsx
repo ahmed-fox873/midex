@@ -228,6 +228,11 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
                 : `Each dot is a candidate site; ${formatNumber(data.blocks.length, 0, lang)} of ${formatNumber(data.block_total, 0, lang)} are drawn, the brighter ones are the ten listed below.${layers ? ' The lines are the grid and roads the ranking is built from.' : ''}`}
+              {layers ? (
+                <span className="block pt-0.5 text-white/35">
+                  OpenStreetMap · ODbL · {layers.meta.extract_date && layers.meta.extract_date !== 'unknown' ? layers.meta.extract_date.slice(0, 10) : layers.meta.generated_at.slice(0, 10)}
+                </span>
+              ) : null}
             </p>
           </div>
         ) : null}
