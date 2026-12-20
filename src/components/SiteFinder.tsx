@@ -170,8 +170,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                       points={r.p.map(([lon, lat]) => { const q = project(lon, lat); return `${q.x},${q.y}` }).join(' ')}
                       fill="none"
                       stroke="#8fa39b"
-                      strokeWidth={0.25}
-                      opacity={0.35}
+                      strokeWidth={0.3}
+                      opacity={0.45}
                     />
                   ))
                 : null}
@@ -197,7 +197,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                 ? layers.cities.map(([lon, lat, name], i) => {
                     const q = project(lon, lat)
                     return (
-                      <circle key={`c${i}`} cx={q.x} cy={q.y} r={0.7} fill="#f4f7f5" opacity={0.8}>
+                      <circle key={`c${i}`} cx={q.x} cy={q.y} r={0.5} fill="#f4f7f5" opacity={0.65}>
                         <title>{name || ''}</title>
                       </circle>
                     )
@@ -212,7 +212,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                     <circle
                       cx={p.x}
                       cy={p.y}
-                      r={on ? 2.4 : listed ? 1.6 : 1.1}
+                      r={on ? 2.2 : listed ? 1.3 : data.blocks.length > 200 ? 0.75 : 1.0}
                       fill={on ? '#f4f7f5' : '#34d399'}
                       opacity={on ? 1 : listed ? 0.9 : 0.45}
                       stroke={listed && !on ? '#04140f' : 'none'}
