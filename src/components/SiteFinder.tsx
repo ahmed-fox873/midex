@@ -19,7 +19,7 @@ type Sites = {
 const MW_PER_KM2 = 10
 
 type Layers = {
-  meta: { country: string; source: string; generated_at: string }
+  meta: { country: string; source: string; generated_at: string; extract_date?: string }
   lines: { p: [number, number][]; v: number | null }[]
   substations: [number, number, number | null][]
   roads: { p: [number, number][]; k: string | null }[]
