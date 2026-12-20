@@ -37,7 +37,8 @@ export function MapPage() {
   })
   const [selected, setSelected] = useState<Shape | null>(null)
   const [mark, setMark] = useState<Mark | null>(null)
-  const [layers, setLayers] = useState({ grid: true, roads: false, cities: true })
+  // the marks are the map; the network is there when you want it, not by default
+  const [layers, setLayers] = useState({ grid: false, roads: false, cities: true })
   const [capacityMw, setCapacityMw] = useState(50)
   const sites = useSiteIndex()
   const ready = (iso: string) => Boolean(sites.data?.countries?.[iso])
