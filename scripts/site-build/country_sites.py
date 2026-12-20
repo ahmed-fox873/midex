@@ -247,9 +247,31 @@ def stage_path(iso3):
     return os.path.join(STAGE, f'{iso3}.osm.json')
 
 def stage_extract(iso3):
+    """Stage the screens and the network for one country.
+
+    The official extract is tried first: Overpass is shared, rate-limits by IP and has been refusing
+    or timing out for whole runs, while Geofabrik's country extract is a file download we already know
+    how to read. OSM_SOURCE=overpass forces the old route.
+    """
     meta = country_meta(iso3)
     if not meta:
         return 'not in Natural Earth or admin-1'
+    source = os.environ.get('OSM_SOURCE', 'auto')
+    if source in ('auto', 'pbf'):
+        path, err = download_pbf(iso3, meta.get('iso2'))
+        if path:
+            try:
+                excl, grid, roads, cities = extract_osm(path)
+                if not grid and not roads:
+                    return 'extract returned no grid or roads'
+                json.dump({'excl': excl, 'grid': grid, 'roads': roads, 'cities': cities,
+                           'source': 'Geofabrik extract', 'failed_tiles': []}, open(stage_path(iso3), 'w'))
+                return None
+            except Exception as e:
+                if source == 'pbf':
+                    return f'extract pass failed: {e}'
+        elif source == 'pbf':
+            return err
     import overpass
     budget = float(os.environ.get('EXTRACT_BUDGET', '45'))
     data, failed = overpass.extract(meta['bbox'], cache_key=iso3, budget_s=budget)
