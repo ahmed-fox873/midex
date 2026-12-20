@@ -61,7 +61,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         .then((geo: GeoJSON.FeatureCollection) => {
           const outline = { type: 'FeatureCollection' as const, features: geo.features.filter((f) => f.properties?.iso === iso3) }
           m.addSource('outline', { type: 'geojson', data: outline })
-          m.addLayer({ id: 'outline-fill', type: 'fill', source: 'outline', paint: { 'fill-color': '#12301f', 'fill-opacity': 0.85 } })
+          m.addLayer({ id: 'outline-fill', type: 'fill', source: 'outline', paint: { 'fill-color': '#0a1c14', 'fill-opacity': 0.92 } })
           m.addLayer({ id: 'outline-line', type: 'line', source: 'outline', paint: { 'line-color': 'rgba(255,255,255,.25)', 'line-width': 1 } })
         })
 
@@ -131,9 +131,9 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         type: 'circle',
         source: 'parcels',
         paint: {
-          'circle-color': '#34d399',
-          'circle-opacity': 0.62,
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2, 7, 4, 11, 6],
+          'circle-color': '#4ade80',
+          'circle-opacity': 0.85,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.4, 7, 4.4, 11, 6.5],
         },
       })
       m.addSource('listed', { type: 'geojson', data: { type: 'FeatureCollection', features: listed.map((b, i) => pt(b, i, true)) } })
@@ -142,7 +142,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         type: 'circle',
         source: 'listed',
         paint: {
-          'circle-color': '#a7f3d0',
+          'circle-color': '#eafff5',
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3, 8, 6],
           'circle-stroke-color': '#04140f',
           'circle-stroke-width': 1,
