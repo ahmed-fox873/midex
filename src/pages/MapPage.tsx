@@ -4,6 +4,7 @@ import { useI18n } from '../i18n'
 import { asset, formatNumber, useSiteIndex } from '../lib/data'
 import { SourceChip } from '../components/Provenance'
 import { Skeleton } from '../components/Skeleton'
+import { WorldMap } from '../components/WorldMap'
 import { plantOutcome, type Tech } from '../lib/plant'
 
 type Shape = {
@@ -34,21 +35,6 @@ type Mode = 'best' | 'suitability' | 'solar' | 'wind' | 'hydro'
 const SUITABILITY = ['#b91c1c', '#ea580c', '#eab308', '#84cc16', '#16a34a']
 const HYDRO = ['#0e2a22', '#155e75', '#0891b2', '#22d3ee']
 const TECH_COLOR: Record<Tech, string> = { solar: '#fbbf24', wind: '#2dd4bf', hydro: '#38bdf8' }
-
-/** Bounds of a country path in world pixels; the paths are absolute M/L/Z coordinate pairs. */
-function pathBounds(d: string): { x: number; y: number; w: number; h: number } | null {
-  const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
-  if (nums.length < 4) return null
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (let i = 0; i + 1 < nums.length; i += 2) {
-    const x = nums[i], y = nums[i + 1]
-    if (x < x0) x0 = x
-    if (x > x1) x1 = x
-    if (y < y0) y0 = y
-    if (y > y1) y1 = y
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
-}
 
 function shade(t: number, ramp: string[]): string {
   const x = Math.max(0, Math.min(1, t)) * (ramp.length - 1)
@@ -128,19 +114,14 @@ export function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, mode])
 
-  const handleClick = (e: React.MouseEvent<SVGElement>, iso?: string) => {
+  const selectIso = (iso: string) => {
     if (!world) return
-    if (iso) {
-      setSelected(world.shapes.find((s) => s.iso === iso) ?? null)
-      setPoint(null)
-      return
-    }
-    const svg = (e.currentTarget as SVGElement).ownerSVGElement ?? (e.currentTarget as SVGSVGElement)
-    const rect = svg.getBoundingClientRect()
-    const x = ((e.clientX - rect.left) / rect.width) * world.width
-    const y = ((e.clientY - rect.top) / rect.height) * world.height
-    const lon = (x / world.width) * 360 - 180
-    const lat = 90 - (y / world.height) * 180
+    setSelected(world.shapes.find((s) => s.iso === iso) ?? null)
+    setPoint(null)
+  }
+
+  // a tap on open water reads the nearest measured cell, so every point on the map answers something
+  const pickPoint = (lon: number, lat: number) => {
     loadPoints().then((data) => {
       const find = (cells: PointCell[]) => {
         let best: PointCell | null = null
@@ -151,14 +132,14 @@ export function MapPage() {
         }
         return best
       }
-      const s = find(data.solar)
-      const w = find(data.wind)
+      const sol = find(data.solar)
+      const win = find(data.wind)
       setPoint({
         lon: Math.round(lon * 10) / 10,
         lat: Math.round(lat * 10) / 10,
-        solar: s ? s[2] : null,
-        wind: w ? w[2] : null,
-        n: s ? s[3] : 0,
+        solar: sol ? sol[2] : null,
+        wind: win ? win[2] : null,
+        n: sol ? sol[3] : 0,
       })
       setSelected(null)
     })
@@ -250,58 +231,20 @@ export function MapPage() {
           {!world ? (
             <Skeleton className="h-80" />
           ) : (
-            <svg
-              viewBox={`0 0 ${world.width} ${world.height}`}
-              className="w-full cursor-crosshair"
-              role="img"
-              aria-label={ar ? 'خريطة ملاءمة الطاقة المتجددة' : 'Renewable suitability map'}
-              onClick={(e) => handleClick(e)}
-            >
-              <defs>
-                <linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#34d399" stopOpacity="0" />
-                  <stop offset="50%" stopColor="#6ee7b7" stopOpacity="0.5" />
-                  <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <rect width={world.width} height={world.height} fill="#04140f" />
-              <g className="map-in">
-                {world.shapes.map((s) => (
-                  <path
-                    key={s.iso}
-                    d={s.d}
-                    fill={fillFor(s)}
-                    stroke={selected?.iso === s.iso ? '#f4f7f5' : 'rgba(255,255,255,.10)'}
-                    strokeWidth={selected?.iso === s.iso ? 1.6 : 0.4}
-                    className="transition-[fill] duration-300 hover:brightness-125"
-                    onClick={(e) => { e.stopPropagation(); handleClick(e, s.iso) }}
-                  >
-                    <title>
-                      {s.best
-                        ? `${name(s)} · ${s.best === 'solar' ? t('score_solar') : s.best === 'wind' ? t('score_wind') : (ar ? 'مائي' : 'hydro')} · ${s.best_score === null ? t('unavailable') : Math.round(s.best_score)}`
-                        : `${name(s)} · ${t('unavailable')}`}
-                    </title>
-                  </path>
-                ))}
-              </g>
-              {world.shapes.filter((s) => ready(s.iso)).map((s) => {
-                const b = pathBounds(s.d)
-                if (!b) return null
-                return (
-                  <circle
-                    key={`ready-${s.iso}`}
-                    cx={b.x + b.w / 2}
-                    cy={b.y + b.h / 2}
-                    r={1.7}
-                    fill="#f4f7f5"
-                    stroke="#04140f"
-                    strokeWidth={0.5}
-                    pointerEvents="none"
-                  />
-                )
-              })}
-              <rect className="map-sweep" x={0} y={0} width={world.width * 0.22} height={world.height} fill="url(#sweepGrad)" opacity={0.16} aria-hidden="true" pointerEvents="none" />
-            </svg>
+            <WorldMap
+              mode={mode}
+              selectedIso={selected?.iso ?? null}
+              readyIsos={world.shapes.filter((s) => ready(s.iso)).map((s) => s.iso)}
+              ar={ar}
+              tipFor={(iso) => {
+                const s = world.shapes.find((x) => x.iso === iso)
+                if (!s) return iso
+                const tech = s.best === 'solar' ? t('score_solar') : s.best === 'wind' ? t('score_wind') : (ar ? 'مائي' : 'hydro')
+                return s.best ? `${name(s)} · ${tech} · ${s.best_score === null ? t('unavailable') : Math.round(s.best_score)}` : `${name(s)} · ${t('unavailable')}`
+              }}
+              onSelect={selectIso}
+              onPoint={pickPoint}
+            />
           )}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

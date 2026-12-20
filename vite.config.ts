@@ -16,7 +16,11 @@ export default defineConfig({
     cssCodeSplit: true,
     rollupOptions: {
       output: {
-        manualChunks: { react: ['react', 'react-dom', 'react-router-dom'] },
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          // the map engine is only needed once someone opens a map, and it is big
+          maplibre: ['maplibre-gl'],
+        },
       },
     },
   },

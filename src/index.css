@@ -133,3 +133,17 @@ html[dir='ltr'] body { font-family: 'Cairo', system-ui, sans-serif; }
   .card:hover { transform: none; }
   * { scroll-behavior: auto !important; }
 }
+
+/* the interactive map: a real map surface, not a picture.
+   touch-action stops the page from scrolling under a drag and stops the browser from zooming the
+   page when two fingers land on the map. */
+.midex-map { border-radius: 18px; overflow: hidden; background: #04140f; position: relative; touch-action: none; overscroll-behavior: contain; }
+.midex-map canvas { outline: none; touch-action: none; }
+.midex-map .maplibregl-canvas-container, .midex-map .maplibregl-canvas { touch-action: none; }
+.midex-map .maplibregl-ctrl-group { background: rgba(6,26,20,.9); border: 1px solid rgba(255,255,255,.12); box-shadow: none; }
+.midex-map .maplibregl-ctrl-group button + button { border-top: 1px solid rgba(255,255,255,.1); }
+.midex-map .maplibregl-ctrl-group button span { filter: invert(1) brightness(1.6); }
+.midex-map .maplibregl-ctrl { margin: 10px; }
+.midex-tip .maplibregl-popup-content { background: rgba(6,26,20,.95); color: #eaf5ef; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 6px 9px; font-size: 12px; box-shadow: none; }
+.midex-tip.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: rgba(6,26,20,.95); }
+.midex-tip.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: rgba(6,26,20,.95); }
