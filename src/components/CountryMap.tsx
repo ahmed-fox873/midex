@@ -61,8 +61,11 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         .then((geo: GeoJSON.FeatureCollection) => {
           const outline = { type: 'FeatureCollection' as const, features: geo.features.filter((f) => f.properties?.iso === iso3) }
           m.addSource('outline', { type: 'geojson', data: outline })
-          m.addLayer({ id: 'outline-fill', type: 'fill', source: 'outline', paint: { 'fill-color': '#0a1c14', 'fill-opacity': 0.92 } })
-          m.addLayer({ id: 'outline-line', type: 'line', source: 'outline', paint: { 'line-color': 'rgba(255,255,255,.25)', 'line-width': 1 } })
+          // the land goes underneath everything else, or it paints over the parcels and the grid:
+          // this fetch resolves after the data layers are added, so the order has to be stated
+          const under = m.getLayer('roads') ? 'roads' : undefined
+          m.addLayer({ id: 'outline-fill', type: 'fill', source: 'outline', paint: { 'fill-color': '#0d2418', 'fill-opacity': 0.95 } }, under)
+          m.addLayer({ id: 'outline-line', type: 'line', source: 'outline', paint: { 'line-color': 'rgba(255,255,255,.25)', 'line-width': 1 } }, under)
         })
 
       const lineFeats = (layers?.lines ?? []).map((l) => ({
