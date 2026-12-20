@@ -4,8 +4,9 @@ import { useI18n } from '../i18n'
 import { asset, formatNumber, useSiteIndex } from '../lib/data'
 import { SourceChip } from '../components/Provenance'
 import { Skeleton } from '../components/Skeleton'
-import { WorldMap } from '../components/WorldMap'
-import { plantOutcome, type Tech } from '../lib/plant'
+import { WorldMap, type Mark } from '../components/WorldMap'
+import { plantOutcome, solarCf, type Tech } from '../lib/plant'
+import { capacityFactor } from '../lib/wind'
 
 type Shape = {
   iso: string; name_en: string; name_ar: string | null; d: string
@@ -18,140 +19,65 @@ type Shape = {
   rankable: boolean; sovereign: string
 }
 type WorldFile = { width: number; height: number; meta: { source: string; scores: { method_version: string; grid_date: string; generated_at?: string } }; shapes: Shape[] }
-type PointCell = [number, number, number, number]
-type PointData = { meta: { source: string; generated_at: string }; solar: PointCell[]; wind: PointCell[] }
 
-let pointCache: PointData | null = null
-async function loadPoints(): Promise<PointData> {
-  if (pointCache) return pointCache
-  const res = await fetch(asset('data/points.json'), { cache: 'no-cache' })
-  pointCache = (await res.json()) as PointData
-  return pointCache
-}
-
-type Mode = 'best' | 'suitability' | 'solar' | 'wind' | 'hydro'
-
-/** Suitability runs red at the weakest end to green at the strongest, as the user asked for. */
-const SUITABILITY = ['#b91c1c', '#ea580c', '#eab308', '#84cc16', '#16a34a']
-const HYDRO = ['#0e2a22', '#155e75', '#0891b2', '#22d3ee']
 const TECH_COLOR: Record<Tech, string> = { solar: '#fbbf24', wind: '#2dd4bf', hydro: '#38bdf8' }
+const SUITABILITY = ['#b91c1c', '#ea580c', '#eab308', '#84cc16', '#16a34a']
 
-function shade(t: number, ramp: string[]): string {
-  const x = Math.max(0, Math.min(1, t)) * (ramp.length - 1)
-  const i = Math.min(ramp.length - 2, Math.floor(x))
-  const f = x - i
-  const hex = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
-  const a = hex(ramp[i]), b = hex(ramp[i + 1])
-  const c = a.map((v, k) => Math.round(v + (b[k] - v) * f))
-  return `rgb(${c[0]},${c[1]},${c[2]})`
-}
+/** One plant size for a mark, so every mark's numbers are the same kind of number. */
+const MARK_MW = 50
 
 export function MapPage() {
   const { t, lang } = useI18n()
   const ar = lang === 'ar'
   const [world, setWorld] = useState<WorldFile | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<Mode>(() => {
+  const [tech, setTech] = useState<'all' | 'solar' | 'wind'>(() => {
     const fromUrl = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tech') : null
-    return fromUrl === 'wind' || fromUrl === 'solar' || fromUrl === 'hydro' ? (fromUrl as Mode) : 'best'
+    return fromUrl === 'wind' || fromUrl === 'solar' ? (fromUrl as 'solar' | 'wind') : 'all'
   })
   const [selected, setSelected] = useState<Shape | null>(null)
-  const [point, setPoint] = useState<{ lon: number; lat: number; solar: number | null; wind: number | null; n: number } | null>(null)
+  const [mark, setMark] = useState<Mark | null>(null)
   const [capacityMw, setCapacityMw] = useState(50)
   const sites = useSiteIndex()
   const ready = (iso: string) => Boolean(sites.data?.countries?.[iso])
 
   useMemo(() => {
-    fetch(asset('data/world.json'), { cache: 'no-cache' })
+    fetch(asset('data/world.json'), { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: WorldFile) => setWorld(d))
       .catch((e: Error) => setError(e.message))
   }, [])
 
-  const MIN_CELLS = 16
-  const measured = (s: Shape, m: Mode): boolean => {
-    if (m === 'solar') return s.solar_cells >= MIN_CELLS
-    if (m === 'wind') return s.wind_cells >= MIN_CELLS
-    if (m === 'hydro') return s.hydro_share !== null
-    if (m === 'best') return s.best === 'solar' ? s.solar_cells >= MIN_CELLS : s.best === 'wind' ? s.wind_cells >= MIN_CELLS : false
-    return (s.solar_cells >= MIN_CELLS && s.solar !== null) || (s.wind_cells >= MIN_CELLS && s.wind !== null)
-  }
-
-  const valueOf = (s: Shape, m: Mode): number | null => {
-    if (!measured(s, m)) return null
-    if (m === 'solar') return s.solar
-    if (m === 'wind') return s.wind
-    if (m === 'hydro') return s.hydro_share
-    if (m === 'suitability') return s.solar === null && s.wind === null ? null : Math.max(s.solar ?? -1, s.wind ?? -1)
-    return s.best_score
-  }
-
-  const fillFor = (s: Shape): string => {
-    if (!s.rankable && mode !== 'hydro') return '#1f2a26'
-    if (mode === 'best') {
-      if (!s.best) return '#1b2b25'
-      return TECH_COLOR[s.best]
-    }
-    const v = valueOf(s, mode)
-    if (v === null) return '#1b2b25'
-    return shade(mode === 'hydro' ? v / 100 : v / 100, mode === 'hydro' ? HYDRO : SUITABILITY)
-  }
-
-  const ranked = useMemo(() => {
-    if (!world) return []
-    return world.shapes
-      .filter((s) => s.rankable)
-      .filter((s) => valueOf(s, mode) !== null)
-      .sort((a, b) => {
-        const diff = Number(valueOf(b, mode) ?? -1) - Number(valueOf(a, mode) ?? -1)
-        if (diff !== 0) return diff
-        // equal scores are ordered by the resource behind them, so a tie is still a ranking
-        return mode === 'wind'
-          ? (b.wind_50m ?? 0) - (a.wind_50m ?? 0)
-          : (b.solar_insolation ?? 0) - (a.solar_insolation ?? 0)
-      })
-      .slice(0, 12)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [world, mode])
+  const name = (s: Shape) => (ar && s.name_ar ? s.name_ar : s.name_en)
 
   const selectIso = (iso: string) => {
     if (!world) return
     setSelected(world.shapes.find((s) => s.iso === iso) ?? null)
-    setPoint(null)
+    setMark(null)
   }
 
-  // a tap on open water reads the nearest measured cell, so every point on the map answers something
-  const pickPoint = (lon: number, lat: number) => {
-    loadPoints().then((data) => {
-      const find = (cells: PointCell[]) => {
-        let best: PointCell | null = null
-        let bestD = Infinity
-        for (const c of cells) {
-          const d = (c[0] - lon) ** 2 + (c[1] - lat) ** 2
-          if (d < bestD) { bestD = d; best = c }
-        }
-        return best
-      }
-      const sol = find(data.solar)
-      const win = find(data.wind)
-      setPoint({
-        lon: Math.round(lon * 10) / 10,
-        lat: Math.round(lat * 10) / 10,
-        solar: sol ? sol[2] : null,
-        wind: win ? win[2] : null,
-        n: sol ? sol[3] : 0,
-      })
-      setSelected(null)
+  const markCountry = mark ? world?.shapes.find((s) => s.iso === (nearestIso(mark, world) ?? '')) ?? null : null
+
+  /** A mark is a measured cell: what a plant built there would cost and deliver, from the same model
+   *  the country pages use, so a mark and a country card cannot disagree. */
+  const markNumbers = (() => {
+    if (!mark) return null
+    const cf = mark.tech === 'solar' ? solarCf(mark.value) : capacityFactor(mark.value)
+    if (!(cf > 0)) return null
+    const out = plantOutcome({
+      tech: mark.tech,
+      capacityMw: MARK_MW,
+      capacityFactor: cf,
+      iso3: markCountry?.iso ?? '',
+      gridIntensity: markCountry?.carbon_intensity ?? null,
     })
-  }
-
-  const name = (s: Shape) => (ar && s.name_ar ? s.name_ar : s.name_en)
+    return { cf, out }
+  })()
 
   const selectedTech: Tech | null = selected?.best ?? null
   const selectedCf = selected
     ? selectedTech === 'solar' ? selected.solar_cf : selectedTech === 'wind' ? selected.wind_cf : null
     : null
-
   const outcome = selected && selectedTech
     ? plantOutcome({
         tech: selectedTech,
@@ -162,61 +88,23 @@ export function MapPage() {
       })
     : null
 
-  const legendFor = () => {
-    if (mode === 'best') {
-      return (
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          {(['solar', 'wind', 'hydro'] as Tech[]).map((k) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: TECH_COLOR[k] }} />
-              {k === 'solar' ? t('score_solar') : k === 'wind' ? t('score_wind') : (ar ? 'مائي (قائم)' : 'hydro (existing)')}
-            </span>
-          ))}
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#1f2a26]" />
-            {ar ? 'بيانات غير متاحة' : 'no data'}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-white" />
-            {ar ? 'تحليل قطع الأرض جاهز' : 'parcel screening ready'}
-          </span>
-        </div>
-      )
-    }
-    const ramp = mode === 'hydro' ? HYDRO : SUITABILITY
-    return (
-      // direction is pinned left to right so the red end and the word "least" always sit on the same side
-      <div className="flex items-center gap-2 text-xs" dir="ltr">
-        <span className="text-white/45">{ar ? 'أقل' : 'least'}</span>
-        <span className="h-2 w-32 rounded-full" style={{ background: `linear-gradient(90deg, ${ramp.join(',')})` }} />
-        <span className="text-white/45">{ar ? 'أفضل' : 'best'}</span>
-      </div>
-    )
-  }
-
   return (
     <div className="shell py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="h-title text-3xl sm:text-4xl">{ar ? 'خريطة الملاءمة' : 'Suitability map'}</h1>
+          <h1 className="h-title text-3xl sm:text-4xl">{ar ? 'خريطة المواقع المرشحة' : 'Candidate areas'}</h1>
           <p className="muted mt-2 max-w-2xl text-sm leading-relaxed">
             {ar
-              ? 'كل دولة ملوّنة: الأخضر أفضل مكان، والأحمر أقل مكان ملاءمة. اضغط أي دولة لترى أنسب تقنية لها، وتكلفتها، وطاقتها، ووقودها المُستبدَل، وانبعاثاتها المتجنَّبة.'
-              : 'Every country is coloured: green is the best place, red the least suitable. Click a country to see its recommended technology, and its cost, output, displaced fuel and avoided emissions.'}
+              ? 'كل علامة خلية قيست من ناسا: لونها مدى ملاءمتها، وحلقتها نوع التقنية. اضغط أي علامة لترى تكلفة محطة هناك، وكهرباءها، والوقود المُستبدَل، والانبعاثات المتجنَّبة.'
+              : 'Each mark is a measured cell: its colour is how suitable it is, its ring is the technology. Tap a mark to see what a plant there would cost, generate, and avoid in fuel and emissions.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {([
-            ['best', ar ? 'أنسب تقنية' : 'Best technology'],
-            ['suitability', ar ? 'الملاءمة' : 'Suitability'],
-            ['solar', t('score_solar')],
-            ['wind', t('score_wind')],
-            ['hydro', ar ? 'مائي' : 'Hydro'],
-          ] as [Mode, string][]).map(([k, label]) => (
+          {([['all', ar ? 'الكل' : 'All'], ['solar', t('score_solar')], ['wind', t('score_wind')]] as ['all' | 'solar' | 'wind', string][]).map(([k, label]) => (
             <button
               key={k}
-              onClick={() => setMode(k)}
-              className={`rounded-xl px-3 py-2 text-xs font-medium transition sm:text-sm ${mode === k ? 'bg-leaf-400 text-forest-950' : 'border border-white/12 text-white/70 hover:bg-white/5'}`}
+              onClick={() => setTech(k)}
+              className={`rounded-xl px-3 py-2 text-xs font-medium transition sm:text-sm ${tech === k ? 'bg-leaf-400 text-forest-950' : 'border border-white/12 text-white/70 hover:bg-white/5'}`}
             >
               {label}
             </button>
@@ -232,23 +120,30 @@ export function MapPage() {
             <Skeleton className="h-80" />
           ) : (
             <WorldMap
-              mode={mode}
+              tech={tech}
               selectedIso={selected?.iso ?? null}
-              readyIsos={world.shapes.filter((s) => ready(s.iso)).map((s) => s.iso)}
               ar={ar}
-              tipFor={(iso) => {
-                const s = world.shapes.find((x) => x.iso === iso)
-                if (!s) return iso
-                const tech = s.best === 'solar' ? t('score_solar') : s.best === 'wind' ? t('score_wind') : (ar ? 'مائي' : 'hydro')
-                return s.best ? `${name(s)} · ${tech} · ${s.best_score === null ? t('unavailable') : Math.round(s.best_score)}` : `${name(s)} · ${t('unavailable')}`
-              }}
-              onSelect={selectIso}
-              onPoint={pickPoint}
+              onSelectCountry={selectIso}
+              onPickMark={(m) => { setMark(m); setSelected(null) }}
             />
           )}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            {legendFor()}
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="flex items-center gap-2" dir="ltr">
+                <span className="text-white/45">{ar ? 'أقل' : 'least'}</span>
+                <span className="h-2 w-28 rounded-full" style={{ background: `linear-gradient(90deg, ${SUITABILITY.join(',')})` }} />
+                <span className="text-white/45">{ar ? 'أفضل' : 'best'}</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#eab308', boxShadow: '0 0 0 1.5px #fbbf24' }} />
+                {t('score_solar')}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#eab308', boxShadow: '0 0 0 1.5px #2dd4bf' }} />
+                {t('score_wind')}
+              </span>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               <SourceChip source="NASA POWER" period="2001–2025" kind="reanalysis" href="https://power.larc.nasa.gov/" />
               <SourceChip source="Ember" period="2025" kind="reported" href="https://ember-energy.org/data/yearly-electricity-data/" />
@@ -257,7 +152,39 @@ export function MapPage() {
         </div>
 
         <aside className="space-y-4">
-          {selected ? (
+          {mark ? (
+            <div className="card">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-semibold">
+                    {markCountry ? name(markCountry) : (ar ? 'موقع مرشح' : 'Candidate site')}
+                  </h2>
+                  <p className="num text-xs text-white/55" dir="ltr">{mark.lat.toFixed(1)}, {mark.lon.toFixed(1)}</p>
+                </div>
+                <button onClick={() => setMark(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
+              </div>
+              <p className="muted mt-2 text-xs">
+                {mark.tech === 'solar' ? t('score_solar') : t('score_wind')} · {ar ? 'الملاءمة' : 'suitability'} {formatNumber(mark.score, 0, lang)}/100 ·{' '}
+                {mark.tech === 'solar'
+                  ? `${formatNumber(mark.value, 1, lang)} kWh/m²/d`
+                  : `${formatNumber(mark.value, 1, lang)} m/s`}
+              </p>
+              {markNumbers?.out ? (
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  <div><dt className="text-white/45">{ar ? 'التكلفة' : 'cost'} ({MARK_MW} MW)</dt><dd className="num font-semibold">{formatNumber(markNumbers.out.capexUsdM, 1, lang)} M$</dd></div>
+                  <div><dt className="text-white/45">LCOE</dt><dd className="num font-semibold">{formatNumber(markNumbers.out.lcoeUsdPerMwh, 1, lang)} $/MWh</dd></div>
+                  <div><dt className="text-white/45">{ar ? 'الطاقة' : 'energy'}</dt><dd className="num font-semibold">{formatNumber(markNumbers.out.annualGwh, 0, lang)} GWh</dd></div>
+                  <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل' : 'fuel'}</dt><dd className="num font-semibold">{formatNumber(markNumbers.out.barrelsYear / 1000, 1, lang)}k bbl</dd></div>
+                  <div className="col-span-2"><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة سنويًا' : 'avoided emissions a year'}</dt><dd className="num font-semibold text-leaf-300">{markNumbers.out.avoidedTYear === null ? t('unavailable') : `${formatNumber(markNumbers.out.avoidedTYear, 0, lang)} tCO₂`}</dd></div>
+                </dl>
+              ) : (
+                <p className="muted mt-3 text-xs">{t('unavailable')}</p>
+              )}
+              {markCountry ? (
+                <Link to={`/country/${markCountry.iso}`} className="btn-ghost mt-3 inline-block text-[11px]">{ar ? 'صفحة الدولة' : 'Country page'}</Link>
+              ) : null}
+            </div>
+          ) : selected ? (
             <div className="card">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -291,8 +218,8 @@ export function MapPage() {
               {selected.best === 'hydro' ? (
                 <p className="muted mt-3 text-xs leading-relaxed">
                   {ar
-                    ? `هذه الدولة تعتمد على الطاقة المائية فعليًا: ${formatNumber(selected.hydro_share ?? 0, 1, lang)}% من كهربائها. الخريطة تُظهر القائم، وليست تقديرًا لإمكانات مواقع جديدة، لأن حسابها يحتاج تصريف المياه والمنسوب لكل موقع، وهي بيانات غير موصولة في هذا البناء.`
-                    : `This country already runs on hydro: ${formatNumber(selected.hydro_share ?? 0, 1, lang)}% of its electricity. The map shows what exists, not a potential estimate for new sites, because that needs per-site river flow and head data, which is not wired into this build.`}
+                    ? `هذه الدولة تعتمد على الطاقة المائية فعليًا: ${formatNumber(selected.hydro_share ?? 0, 1, lang)}% من كهربائها. الخريطة تُظهر القائم، وليست تقديرًا لإمكانات مواقع جديدة.`
+                    : `This country already runs on hydro: ${formatNumber(selected.hydro_share ?? 0, 1, lang)}% of its electricity. The map shows what exists, not a potential estimate for new sites.`}
                 </p>
               ) : outcome ? (
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
@@ -306,22 +233,13 @@ export function MapPage() {
                 <p className="muted mt-3 text-xs">{t('unavailable')}</p>
               )}
             </div>
-          ) : point ? (
-            <div className="card">
-              <h2 className="text-lg font-semibold">{ar ? 'نقطة مختارة' : 'Selected point'}</h2>
-              <p className="muted text-xs" dir="ltr">{point.lat}, {point.lon}</p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                <div><dt className="text-white/45">{t('score_solar')}</dt><dd className="num">{point.solar === null ? t('unavailable') : Math.round(point.solar)}</dd></div>
-                <div><dt className="text-white/45">{t('score_wind')}</dt><dd className="num">{point.wind === null ? t('unavailable') : Math.round(point.wind)}</dd></div>
-              </dl>
-            </div>
           ) : (
             <div className="card">
-              <h2 className="text-lg font-semibold">{ar ? 'اضغط دولة' : 'Click a country'}</h2>
+              <h2 className="text-lg font-semibold">{ar ? 'اضغط أي علامة' : 'Tap a mark'}</h2>
               <p className="muted mt-1 text-xs leading-relaxed">
                 {ar
-                  ? 'سترى أنسب تقنية هناك، وتكلفة محطة، وطاقتها، ووقودها المُستبدَل، وانبعاثاتها المتجنَّبة.'
-                  : 'You will see the best technology there, plus a plant\u2019s cost, output, displaced fuel and avoided emissions.'}
+                  ? 'كل علامة خلية قيست: اضغطها لترى تكلفة محطة هناك، وطاقتها، والوقود المُستبدَل، والانبعاثات المتجنَّبة.'
+                  : 'Each mark is a measured cell: tap it for a plant’s cost there, its output, the fuel it displaces and the emissions it avoids.'}
               </p>
             </div>
           )}
@@ -336,11 +254,6 @@ export function MapPage() {
               </li>
               <li>
                 {ar
-                  ? 'الحرارة الأرضية والكتلة الحيوية والمد والجزر والأمواج: لا توجد لها في هذا البناء بيانات شبكية عالمية موثوقة، فتُترك بلا تلوين بدلًا من تقديرها.'
-                  : 'Geothermal, biomass, tidal and wave: no defensible global cell-level dataset is wired into this build, so they are left uncoloured rather than estimated.'}
-              </li>
-              <li>
-                {ar
                   ? 'الملاءمة هنا مبنية على المورد فقط: ليست دراسة جدوى، ولا تشمل الشبكة أو الطرق أو الأرض أو التصاريح.'
                   : 'Suitability here is resource-based only: not a feasibility study, and it does not include the grid, roads, land or permits.'}
               </li>
@@ -348,32 +261,31 @@ export function MapPage() {
           </div>
         </aside>
       </div>
-
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold">
-          {mode === 'best' ? (ar ? 'أقوى الدول' : 'Leading countries') : `${ar ? 'أعلى الدول' : 'Top countries'} · ${mode === 'solar' ? t('score_solar') : mode === 'wind' ? t('score_wind') : mode === 'hydro' ? (ar ? 'مائي' : 'hydro') : (ar ? 'الملاءمة' : 'suitability')}`}
-        </h2>
-        <ol className="mt-3 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-          {ranked.map((s, i) => {
-            const v = valueOf(s, mode)
-            return (
-              <li key={s.iso}>
-                <button
-                  onClick={() => { setSelected(s); setPoint(null) }}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/8 px-3 py-2 text-start text-xs hover:border-white/20"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="num text-white/30">{i + 1}</span>
-                    <span>{name(s)}</span>
-                    {s.best ? <span className="h-2 w-2 rounded-full" style={{ background: TECH_COLOR[s.best] }} /> : null}
-                  </span>
-                  <span className="num text-white/60">{v === null ? '—' : formatNumber(v, 0, lang)}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </section>
     </div>
   )
+}
+
+/** The country whose shape contains the mark, so a mark can say where it is without a second lookup. */
+function nearestIso(mark: Mark, world: WorldFile | null): string | null {
+  if (!world) return null
+  for (const s of world.shapes) {
+    const b = boundsOf(s.d)
+    if (!b) continue
+    if (mark.lon >= b[0] && mark.lon <= b[2] && mark.lat >= b[1] && mark.lat <= b[3]) return s.iso
+  }
+  return null
+}
+
+function boundsOf(d: string): [number, number, number, number] | null {
+  const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+  if (nums.length < 4) return null
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = nums[i], y = nums[i + 1]
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  return [(x0 / 1000) * 360 - 180, 90 - (y1 / 500) * 180, (x1 / 1000) * 360 - 180, 90 - (y0 / 500) * 180]
 }

@@ -2,56 +2,61 @@ import { useEffect, useRef } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { asset } from '../lib/data'
+import { solarScoreFromGhi } from '../lib/plant'
 
-type Mode = 'best' | 'suitability' | 'solar' | 'wind' | 'hydro'
+export type Mark = { lon: number; lat: number; tech: 'solar' | 'wind'; score: number; value: number }
 
 type Props = {
-  mode: Mode
+  tech: 'all' | 'solar' | 'wind'
   selectedIso: string | null
-  readyIsos: string[]
   ar: boolean
-  tipFor: (iso: string) => string
-  onSelect: (iso: string) => void
-  onPoint: (lon: number, lat: number) => void
+  onSelectCountry: (iso: string) => void
+  onPickMark: (m: Mark | null) => void
 }
 
+/** Suitability ramp, weakest to strongest, the same one the legend shows. */
+const RAMP = ['#b91c1c', '#ea580c', '#eab308', '#84cc16', '#16a34a']
+const FILL = ['interpolate', ['linear'], ['get', 's'], 0, RAMP[0], 25, RAMP[1], 50, RAMP[2], 75, RAMP[3], 100, RAMP[4]]
+
+// the wind anchor, identical to scripts/lib/model.mjs so a mark's colour means the same as a score
+const windScore = (ms: number) => Math.max(0, Math.min(100, ((ms - 4) / (9 - 4)) * 100))
+
+type Cell = [number, number, number, number]
+type Points = { meta: { source: string; generated_at: string }; solar: Cell[]; wind: Cell[] }
+
 /**
- * The world map as a real map: WebGL rendering through MapLibre, so pinch and scroll zoom, drag to
- * pan and tap to open all come from the map engine rather than from a drawn picture.
+ * The world map as a map of candidate areas, not a choropleth.
  *
- * There is no tile server behind it. The countries are our own GeoJSON, drawn over a plain
- * background, which keeps the site offline-capable and keeps every colour ours.
+ * A country is not "a solar country": every measured cell is drawn as its own mark, coloured by how
+ * suitable it is, so Egypt's wind corridor and its solar desert are both visible at once. Tapping a
+ * mark is what opens its numbers; nothing is printed in a list underneath.
  */
-export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, onPoint }: Props) {
+export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }: Props) {
   const box = useRef<HTMLDivElement | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
-  const popup = useRef<maplibregl.Popup | null>(null)
-  const handlers = useRef({ onSelect, onPoint, tipFor, ar })
-  handlers.current = { onSelect, onPoint, tipFor, ar }
+  const cb = useRef({ onSelectCountry, onPickMark })
+  cb.current = { onSelectCountry, onPickMark }
 
   useEffect(() => {
     if (!box.current || map.current) return
     const m = new maplibregl.Map({
       container: box.current,
-      style: {
-        version: 8,
-        sources: {},
-        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#04140f' } }],
-      },
+      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#04140f' } }] },
       center: [18, 16],
       zoom: 1.2,
-      // a phone is narrower than the world, so the overview zoom has to go below the usual floor
       minZoom: -1,
-      maxZoom: 9,
+      maxZoom: 11,
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
-      renderWorldCopies: true,
     })
     map.current = m
-    // the whole world has to be visible on a phone, not a crop of it, and the map must not snap back
-    // to the overview once someone has moved it themselves
+    if (new URLSearchParams(window.location.search).has('debug')) (window as unknown as { __map?: unknown }).__map = m
+    m.touchZoomRotate.disableRotation()
+    m.keyboard.disableRotation()
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+
     let userMoved = false
     m.on('dragstart', () => { userMoved = true })
     m.on('zoomstart', (e) => { if ((e as { originalEvent?: unknown }).originalEvent) userMoved = true })
@@ -60,98 +65,91 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
       m.fitBounds([[-178, -56], [178, 76]], { animate: false, padding: 4 })
     }
     fitWorld()
-    m.touchZoomRotate.disableRotation()
-    m.keyboard.disableRotation()
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
-
-    popup.current = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'midex-tip' })
 
     m.on('load', () => {
+      // geography stays legible as an outline; the colour belongs to the marks, not to the country
       fetch(asset('data/countries.geojson'), { cache: 'no-store' })
         .then((r) => r.json())
-        .then((geo) => {
+        .then((geo: GeoJSON.FeatureCollection) => {
           m.addSource('countries', { type: 'geojson', data: geo })
-          m.addLayer({
-            id: 'country-fill',
-            type: 'fill',
-            source: 'countries',
-            paint: { 'fill-color': ['get', 'c_best'], 'fill-opacity': 0.95 },
-          })
+          m.addLayer({ id: 'country-hit', type: 'fill', source: 'countries', paint: { 'fill-color': '#000', 'fill-opacity': 0 } })
           m.addLayer({
             id: 'country-line',
             type: 'line',
             source: 'countries',
-            paint: { 'line-color': 'rgba(255,255,255,.16)', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 6, 1.2] },
+            paint: { 'line-color': 'rgba(255,255,255,.14)', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.3, 6, 1] },
           })
           m.addLayer({
             id: 'country-selected',
             type: 'line',
             source: 'countries',
             filter: ['==', ['get', 'iso'], ''],
-            paint: { 'line-color': '#f4f7f5', 'line-width': 2 },
+            paint: { 'line-color': '#f4f7f5', 'line-width': 1.8 },
           })
-          m.addSource('ready', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-          m.addLayer({
-            id: 'ready-dots',
-            type: 'circle',
-            source: 'ready',
-            paint: {
-              'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 1.6, 5, 3.4, 9, 5],
-              'circle-color': '#f4f7f5',
-              'circle-stroke-color': '#04140f',
-              'circle-stroke-width': 0.8,
-            },
-          })
-          const feats = (geo as GeoJSON.FeatureCollection).features
-            .filter((f) => readyIsos.includes(String(f.properties?.iso)))
-            .map((f) => {
-              const pts = (f.geometry as GeoJSON.MultiPolygon).coordinates.flat(2)
-              const lon = pts.reduce((s, p) => s + p[0], 0) / pts.length
-              const lat = pts.reduce((s, p) => s + p[1], 0) / pts.length
-              return { type: 'Feature' as const, properties: { iso: f.properties?.iso }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } }
+        })
+
+      fetch(asset('data/points.json'), { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((p: Points) => {
+          const feats = (cells: Cell[], t: 'solar' | 'wind') =>
+            cells.map((c) => {
+              const score = t === 'solar' ? solarScoreFromGhi(c[2]) : windScore(c[2])
+              return {
+                type: 'Feature' as const,
+                properties: { t, s: Math.round(score * 10) / 10, v: c[2], lon: c[0], lat: c[1] },
+                geometry: { type: 'Point' as const, coordinates: [c[0], c[1]] },
+              }
             })
-          ;(m.getSource('ready') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: feats })
+          m.addSource('marks-solar', { type: 'geojson', data: { type: 'FeatureCollection', features: feats(p.solar, 'solar') } })
+          m.addSource('marks-wind', { type: 'geojson', data: { type: 'FeatureCollection', features: feats(p.wind, 'wind') } })
+          for (const [id, color] of [['marks-solar', '#fbbf24'], ['marks-wind', '#2dd4bf']] as [string, string][]) {
+            m.addLayer({
+              id,
+              type: 'circle',
+              source: id,
+              paint: {
+                // colour carries suitability; the ring carries the technology
+                'circle-color': FILL as unknown as maplibregl.ExpressionSpecification,
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 1.2, 3, 2.6, 7, 5.5, 11, 9],
+                'circle-opacity': 0.9,
+                'circle-stroke-color': color,
+                'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1.2],
+                'circle-stroke-opacity': 0.95,
+              },
+            })
+          }
           fitWorld()
         })
     })
 
-    const click = (e: maplibregl.MapMouseEvent) => {
-      const hit = m.queryRenderedFeatures(e.point, { layers: ['country-fill'] })[0]
+    m.on('click', (e) => {
+      const hit = m.queryRenderedFeatures(e.point, { layers: ['marks-solar', 'marks-wind'] })[0]
       if (hit) {
-        handlers.current.onSelect(String(hit.properties?.iso))
+        const p = hit.properties ?? {}
+        cb.current.onPickMark({
+          lon: Number(p.lon),
+          lat: Number(p.lat),
+          tech: String(p.t) === 'wind' ? 'wind' : 'solar',
+          score: Number(p.s),
+          value: Number(p.v),
+        })
         return
       }
-      handlers.current.onPoint(e.lngLat.lng, e.lngLat.lat)
-    }
-    m.on('click', click)
-
-    // a tooltip belongs to a pointer, not to a finger: on touch a tap opens the country instead
-    const fine = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
-    if (fine) {
-      m.on('mousemove', 'country-fill', (e) => {
-        m.getCanvas().style.cursor = 'pointer'
-        const f = e.features?.[0]
-        if (!f) return
-        popup.current?.setLngLat(e.lngLat).setHTML(`<span dir="auto">${handlers.current.tipFor(String(f.properties?.iso))}</span>`).addTo(m)
-      })
-      m.on('mouseleave', 'country-fill', () => {
-        m.getCanvas().style.cursor = ''
-        popup.current?.remove()
-      })
-    }
-
-    const ro = new ResizeObserver(() => {
-      m.resize()
-      fitWorld()
+      const country = m.queryRenderedFeatures(e.point, { layers: ['country-hit'] })[0]
+      if (country) cb.current.onSelectCountry(String(country.properties?.iso))
     })
+    for (const id of ['marks-solar', 'marks-wind']) {
+      m.on('mousemove', id, () => { m.getCanvas().style.cursor = 'pointer' })
+      m.on('mouseleave', id, () => { m.getCanvas().style.cursor = '' })
+    }
+
+    const ro = new ResizeObserver(() => { m.resize(); fitWorld() })
     ro.observe(box.current)
     return () => {
       ro.disconnect()
-      popup.current?.remove()
       m.remove()
       map.current = null
     }
-    // the map is created once; everything that changes is handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -159,23 +157,23 @@ export function WorldMap({ mode, selectedIso, readyIsos, ar, tipFor, onSelect, o
     const m = map.current
     if (!m) return
     const apply = () => {
-      if (!m.getLayer('country-fill')) return
-      m.setPaintProperty('country-fill', 'fill-color', ['get', `c_${mode}`])
+      for (const [id, on] of [['marks-solar', tech !== 'wind'], ['marks-wind', tech !== 'solar']] as [string, boolean][]) {
+        if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+      }
     }
     if (m.loaded()) apply()
     else m.once('load', apply)
-  }, [mode])
+  }, [tech])
 
   useEffect(() => {
     const m = map.current
     if (!m) return
     const apply = () => {
-      if (!m.getLayer('country-selected')) return
-      m.setFilter('country-selected', ['==', ['get', 'iso'], selectedIso ?? ''])
+      if (m.getLayer('country-selected')) m.setFilter('country-selected', ['==', ['get', 'iso'], selectedIso ?? ''])
     }
     if (m.loaded()) apply()
     else m.once('load', apply)
   }, [selectedIso])
 
-  return <div ref={box} className="midex-map h-[62vh] min-h-[320px] w-full sm:h-[520px]" aria-label={ar ? 'خريطة تفاعلية' : 'Interactive map'} />
+  return <div ref={box} className="midex-map h-[62vh] min-h-[320px] w-full sm:h-[520px]" aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate areas'} />
 }
