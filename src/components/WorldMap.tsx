@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { asset } from '../lib/data'
 import { solarScoreFromGhi } from '../lib/plant'
 
-export type Mark = { lon: number; lat: number; tech: 'solar' | 'wind'; score: number; value: number }
+export type Mark = { lon: number; lat: number; tech: 'solar' | 'wind'; score: number; value: number; iso: string | null }
 
 type Props = {
   tech: 'all' | 'solar' | 'wind'
@@ -22,6 +22,43 @@ const FILL = ['interpolate', ['linear'], ['get', 's'], 0, RAMP[0], 25, RAMP[1], 
 const windScore = (ms: number) => Math.max(0, Math.min(100, ((ms - 4) / (9 - 4)) * 100))
 
 type Cell = [number, number, number, number]
+
+type Ring = [number, number][]
+
+/** Point in polygon, so a mark only exists where there is land: NASA POWER reports over the ocean too. */
+function inRing(lon: number, lat: number, ring: Ring): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+function landIso(lon: number, lat: number, shapes: { iso: string; rings: Ring[]; bbox: [number, number, number, number] }[]): string | null {
+  for (const s of shapes) {
+    const [a, b, c, d] = s.bbox
+    if (lon < a || lon > c || lat < b || lat > d) continue
+    for (const r of s.rings) if (inRing(lon, lat, r)) return s.iso
+  }
+  return null
+}
+
+function shapesOf(geo: GeoJSON.FeatureCollection) {
+  return geo.features.map((f) => {
+    const polys = (f.geometry as GeoJSON.MultiPolygon).coordinates
+    const rings = polys.map((poly) => poly[0] as Ring)
+    const pts = rings.flat()
+    const lons = pts.map((p) => p[0])
+    const lats = pts.map((p) => p[1])
+    return {
+      iso: String(f.properties?.iso),
+      rings,
+      bbox: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)] as [number, number, number, number],
+    }
+  })
+}
 type Points = { meta: { source: string; generated_at: string }; solar: Cell[]; wind: Cell[] }
 
 /**
@@ -68,58 +105,60 @@ export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }:
 
     m.on('load', () => {
       // geography stays legible as an outline; the colour belongs to the marks, not to the country
-      fetch(asset('data/countries.geojson'), { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((geo: GeoJSON.FeatureCollection) => {
-          m.addSource('countries', { type: 'geojson', data: geo })
-          m.addLayer({ id: 'country-hit', type: 'fill', source: 'countries', paint: { 'fill-color': '#000', 'fill-opacity': 0 } })
-          m.addLayer({
-            id: 'country-line',
-            type: 'line',
-            source: 'countries',
-            paint: { 'line-color': 'rgba(255,255,255,.14)', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.3, 6, 1] },
-          })
-          m.addLayer({
-            id: 'country-selected',
-            type: 'line',
-            source: 'countries',
-            filter: ['==', ['get', 'iso'], ''],
-            paint: { 'line-color': '#f4f7f5', 'line-width': 1.8 },
-          })
+      Promise.all([
+        fetch(asset('data/countries.geojson'), { cache: 'no-store' }).then((r) => r.json() as Promise<GeoJSON.FeatureCollection>),
+        fetch(asset('data/points.json'), { cache: 'no-store' }).then((r) => r.json() as Promise<Points>),
+      ]).then(([geo, p]) => {
+        const shapes = shapesOf(geo)
+        m.addSource('countries', { type: 'geojson', data: geo })
+        m.addLayer({ id: 'country-hit', type: 'fill', source: 'countries', paint: { 'fill-color': '#000', 'fill-opacity': 0 } })
+        m.addLayer({
+          id: 'country-line',
+          type: 'line',
+          source: 'countries',
+          paint: { 'line-color': 'rgba(255,255,255,.14)', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.3, 6, 1] },
+        })
+        m.addLayer({
+          id: 'country-selected',
+          type: 'line',
+          source: 'countries',
+          filter: ['==', ['get', 'iso'], ''],
+          paint: { 'line-color': '#f4f7f5', 'line-width': 1.8 },
         })
 
-      fetch(asset('data/points.json'), { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((p: Points) => {
-          const feats = (cells: Cell[], t: 'solar' | 'wind') =>
-            cells.map((c) => {
-              const score = t === 'solar' ? solarScoreFromGhi(c[2]) : windScore(c[2])
-              return {
-                type: 'Feature' as const,
-                properties: { t, s: Math.round(score * 10) / 10, v: c[2], lon: c[0], lat: c[1] },
-                geometry: { type: 'Point' as const, coordinates: [c[0], c[1]] },
-              }
-            })
-          m.addSource('marks-solar', { type: 'geojson', data: { type: 'FeatureCollection', features: feats(p.solar, 'solar') } })
-          m.addSource('marks-wind', { type: 'geojson', data: { type: 'FeatureCollection', features: feats(p.wind, 'wind') } })
-          for (const [id, color] of [['marks-solar', '#fbbf24'], ['marks-wind', '#2dd4bf']] as [string, string][]) {
-            m.addLayer({
-              id,
-              type: 'circle',
-              source: id,
-              paint: {
-                // colour carries suitability; the ring carries the technology
-                'circle-color': FILL as unknown as maplibregl.ExpressionSpecification,
-                'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 1.2, 3, 2.6, 7, 5.5, 11, 9],
-                'circle-opacity': 0.9,
-                'circle-stroke-color': color,
-                'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1.2],
-                'circle-stroke-opacity': 0.95,
-              },
-            })
-          }
-          fitWorld()
-        })
+        // a mark exists only on land: the NASA grid reports over the ocean as well, and an ocean mark
+        // is not a candidate area
+        const feats = (cells: Cell[], t: 'solar' | 'wind') =>
+          cells.flatMap((c) => {
+            const iso = landIso(c[0], c[1], shapes)
+            if (!iso) return []
+            const score = t === 'solar' ? solarScoreFromGhi(c[2]) : windScore(c[2])
+            return [{
+              type: 'Feature' as const,
+              properties: { t, s: Math.round(score * 10) / 10, v: c[2], lon: c[0], lat: c[1], iso },
+              geometry: { type: 'Point' as const, coordinates: [c[0], c[1]] },
+            }]
+          })
+        m.addSource('marks-solar', { type: 'geojson', data: { type: 'FeatureCollection', features: feats(p.solar, 'solar') } })
+        m.addSource('marks-wind', { type: 'geojson', data: { type: 'FeatureCollection', features: feats(p.wind, 'wind') } })
+        for (const [id, color] of [['marks-solar', '#fbbf24'], ['marks-wind', '#2dd4bf']] as [string, string][]) {
+          m.addLayer({
+            id,
+            type: 'circle',
+            source: id,
+            paint: {
+              // colour carries suitability; the ring carries the technology
+              'circle-color': FILL as unknown as maplibregl.ExpressionSpecification,
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 1, 3, 2.2, 7, 5, 11, 9],
+              'circle-opacity': 0.9,
+              'circle-stroke-color': color,
+              'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 6, 1.1],
+              'circle-stroke-opacity': 0.95,
+            },
+          })
+        }
+        fitWorld()
+      })
     })
 
     m.on('click', (e) => {
@@ -132,6 +171,7 @@ export function WorldMap({ tech, selectedIso, ar, onSelectCountry, onPickMark }:
           tech: String(p.t) === 'wind' ? 'wind' : 'solar',
           score: Number(p.s),
           value: Number(p.v),
+          iso: p.iso ? String(p.iso) : null,
         })
         return
       }

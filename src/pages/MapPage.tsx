@@ -56,7 +56,7 @@ export function MapPage() {
     setMark(null)
   }
 
-  const markCountry = mark ? world?.shapes.find((s) => s.iso === (nearestIso(mark, world) ?? '')) ?? null : null
+  const markCountry = mark?.iso ? world?.shapes.find((s) => s.iso === mark.iso) ?? null : null
 
   /** A mark is a measured cell: what a plant built there would cost and deliver, from the same model
    *  the country pages use, so a mark and a country card cannot disagree. */
@@ -190,9 +190,11 @@ export function MapPage() {
                 <div>
                   <h2 className="text-lg font-semibold">{name(selected)}</h2>
                   <p className="muted text-xs">
-                    {selected.best
-                      ? `${ar ? 'أنسب تقنية' : 'best technology'}: ${selected.best === 'solar' ? t('score_solar') : selected.best === 'wind' ? t('score_wind') : (ar ? 'مائي' : 'hydro')}`
-                      : t('unavailable')}
+                    {(() => {
+                      const cells = selected.best === 'solar' ? selected.solar_cells : selected.best === 'wind' ? selected.wind_cells : 0
+                      if (!selected.best || (selected.best !== 'hydro' && cells < 16)) return t('unavailable')
+                      return `${ar ? 'أنسب تقنية' : 'best technology'}: ${selected.best === 'solar' ? t('score_solar') : selected.best === 'wind' ? t('score_wind') : (ar ? 'مائي' : 'hydro')}`
+                    })()}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
@@ -263,29 +265,4 @@ export function MapPage() {
       </div>
     </div>
   )
-}
-
-/** The country whose shape contains the mark, so a mark can say where it is without a second lookup. */
-function nearestIso(mark: Mark, world: WorldFile | null): string | null {
-  if (!world) return null
-  for (const s of world.shapes) {
-    const b = boundsOf(s.d)
-    if (!b) continue
-    if (mark.lon >= b[0] && mark.lon <= b[2] && mark.lat >= b[1] && mark.lat <= b[3]) return s.iso
-  }
-  return null
-}
-
-function boundsOf(d: string): [number, number, number, number] | null {
-  const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
-  if (nums.length < 4) return null
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (let i = 0; i + 1 < nums.length; i += 2) {
-    const x = nums[i], y = nums[i + 1]
-    if (x < x0) x0 = x
-    if (x > x1) x1 = x
-    if (y < y0) y0 = y
-    if (y > y1) y1 = y
-  }
-  return [(x0 / 1000) * 360 - 180, 90 - (y1 / 500) * 180, (x1 / 1000) * 360 - 180, 90 - (y0 / 500) * 180]
 }
