@@ -57,7 +57,14 @@ function valueOf(s, mode) {
 
 function fillFor(s, mode) {
   if (!s.rankable && mode !== 'hydro') return NEUTRAL
-  if (mode === 'best') return s.best ? TECH[s.best] : NODATA
+  if (mode === 'best') {
+    // one cell is not a measurement: a country whose winning technology has fewer than sixteen cells
+    // is drawn as no data, exactly as the counters refuse to count it. Palestine is wind-first on a
+    // single cell, which used to paint it in the wind colour next to amber neighbours.
+    if (!s.best) return NODATA
+    const cells = s.best === 'solar' ? s.solar_cells : s.best === 'wind' ? s.wind_cells : 0
+    return cells >= MIN_CELLS ? TECH[s.best] : NODATA
+  }
   const v = valueOf(s, mode)
   if (v === null) return NODATA
   return shade(mode === 'hydro' ? v / 100 : v / 100, mode === 'hydro' ? HYDRO : SUITABILITY)

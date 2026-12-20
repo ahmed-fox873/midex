@@ -96,6 +96,16 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
     const cheaper = wind.lcoeUsdPerMwh < solar.lcoeUsdPerMwh ? { tech: 'wind' as Tech, cf: cfWind, out: wind } : { tech: 'solar' as Tech, cf: cfSolar, out: solar }
     return { solar, wind, cheaper, capacityMw }
   }
+  /** The nearest city the layer file knows, so a parcel card can name a place and not only a point. */
+  const placeOf = (b: Block): { name: string; km: number } | null => {
+    let best: { name: string; km: number } | null = null
+    for (const [lon, lat, city] of layers?.cities ?? []) {
+      if (!city) continue
+      const km = Math.hypot((lon - b.lon) * 111.32 * Math.cos((b.lat * Math.PI) / 180), (lat - b.lat) * 110.57)
+      if (!best || km < best.km) best = { name: city, km }
+    }
+    return best
+  }
   const techOf = (b: Block) => {
     const o = optionsOf(b)
     return o ? { tech: o.cheaper.tech, cf: o.cheaper.cf } : null
@@ -177,8 +187,16 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
           const out = opts ? opts.cheaper.out : null
           return (
             <div className="mt-4 rounded-xl border border-leaf-400/30 bg-leaf-400/5 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="num text-xs text-white/60" dir="ltr">{b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold">
+                    {(() => {
+                      const place = placeOf(b)
+                      return place ? (ar ? `قرب ${place.name}` : `Near ${place.name}`) : (ar ? 'موقع مرشح' : 'Candidate site')
+                    })()}
+                  </h3>
+                  <span className="num text-[11px] text-white/55" dir="ltr">{b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
+                </div>
                 <button onClick={() => setActiveBlock(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
               </div>
               <div className="mt-2 space-y-1">

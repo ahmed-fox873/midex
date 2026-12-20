@@ -19,7 +19,8 @@ type Props<B extends BlockLike> = {
   onPick: (b: B | null) => void
 }
 
-const VOLT = ['case', ['==', ['get', 'v'], null], '#7c8a85', ['>=', ['get', 'v'], 300], '#fbbf24', ['>=', ['get', 'v'], 100], '#2dd4bf', '#94a3b8'] as unknown as never
+// -1 stands for an untagged line, so the paint expression never has to compare against null
+const VOLT = ['case', ['<', ['get', 'kv'], 0], '#7c8a85', ['>=', ['get', 'kv'], 300], '#fbbf24', ['>=', ['get', 'kv'], 100], '#2dd4bf', '#94a3b8'] as unknown as maplibregl.ExpressionSpecification
 
 /**
  * The country's candidate land as a real map: vector tiles of our own, no tile server, so a country
@@ -47,6 +48,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
       touchPitch: false,
     })
     map.current = m
+    if (new URLSearchParams(window.location.search).has('debug')) (window as unknown as { __map?: unknown }).__map = m
     m.touchZoomRotate.disableRotation()
     m.keyboard.disableRotation()
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
@@ -70,7 +72,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
 
       const lineFeats = (layers?.lines ?? []).map((l) => ({
         type: 'Feature' as const,
-        properties: { v: l.v },
+        properties: { v: l.v, kv: l.v ?? -1 },
         geometry: { type: 'LineString' as const, coordinates: l.p },
       }))
       const roadFeats = (layers?.roads ?? []).map((r) => ({
@@ -98,7 +100,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         type: 'geojson',
         data: {
           type: 'FeatureCollection',
-          features: (layers?.substations ?? []).map(([lon, lat, v]) => ({ type: 'Feature' as const, properties: { v }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
+          features: (layers?.substations ?? []).map(([lon, lat, v]) => ({ type: 'Feature' as const, properties: { v, kv: v ?? -1 }, geometry: { type: 'Point' as const, coordinates: [lon, lat] } })),
         },
       })
       m.addLayer({
@@ -158,6 +160,10 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
       const i = Number(e.features?.[0]?.properties?.i)
       if (Number.isFinite(i)) cb.current.onPick(blocks[i] ?? null)
     })
+    m.on('click', 'listed', (e) => {
+      const i = Number(e.features?.[0]?.properties?.i)
+      if (Number.isFinite(i)) cb.current.onPick(listed[i] ?? null)
+    })
     m.on('click', (e) => {
       const hit = m.queryRenderedFeatures(e.point, { layers: ['grid', 'subs', 'roads', 'cities'] })[0]
       if (!hit) return
@@ -169,8 +175,10 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
           : `${p.name ?? ''}`
       popup.current?.setLngLat(e.lngLat).setHTML(`<span dir="auto">${text}</span>`).addTo(m)
     })
-    m.on('mousemove', 'parcels', () => { m.getCanvas().style.cursor = 'pointer' })
-    m.on('mouseleave', 'parcels', () => { m.getCanvas().style.cursor = '' })
+    for (const id of ['parcels', 'listed']) {
+      m.on('mousemove', id, () => { m.getCanvas().style.cursor = 'pointer' })
+      m.on('mouseleave', id, () => { m.getCanvas().style.cursor = '' })
+    }
 
     const ro = new ResizeObserver(() => m.resize())
     ro.observe(box.current)
