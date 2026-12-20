@@ -18,12 +18,34 @@ type Sites = {
 
 const MW_PER_KM2 = 10
 
+type Layers = {
+  meta: { country: string; source: string; generated_at: string }
+  lines: { p: [number, number][]; v: number | null }[]
+  substations: [number, number, number | null][]
+  roads: { p: [number, number][]; k: string | null }[]
+  cities: [number, number, string, string][]
+}
+
+/** Voltage classes, so a 400 kV line and a 66 kV line cannot look alike. */
+const VOLT_COLOR = (v: number | null) => (v === null ? '#7c8a85' : v >= 300 ? '#fbbf24' : v >= 100 ? '#2dd4bf' : '#94a3b8')
+
 export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensity: number | null }) {
   const { t, lang } = useI18n()
   const ar = lang === 'ar'
   const [data, setData] = useState<Sites | null>(null)
   const [missing, setMissing] = useState(false)
   const [activeBlock, setActiveBlock] = useState<Block | null>(null)
+  const [layers, setLayers] = useState<Layers | null>(null)
+  const [show, setShow] = useState({ grid: true, roads: false, cities: true })
+
+  useEffect(() => {
+    let alive = true
+    fetch(asset(`data/layers/${iso3}.json`), { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: Layers) => { if (alive) setLayers(d) })
+      .catch(() => { if (alive) setLayers(null) })
+    return () => { alive = false }
+  }, [iso3])
 
   useEffect(() => {
     let alive = true
@@ -109,6 +131,29 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
           </div>
         </div>
 
+        {layers ? (
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {([
+              ['grid', ar ? 'الشبكة' : 'Grid'],
+              ['roads', ar ? 'الطرق' : 'Roads'],
+              ['cities', ar ? 'المدن' : 'Cities'],
+            ] as ['grid' | 'roads' | 'cities', string][]).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setShow((s) => ({ ...s, [k]: !s[k] }))}
+                className={`rounded-lg px-2.5 py-1 text-[11px] ${show[k] ? 'bg-leaf-400/20 text-leaf-200' : 'border border-white/12 text-white/50'}`}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="ms-1 flex items-center gap-1.5 text-[10px] text-white/45">
+              <span className="h-0.5 w-4" style={{ background: '#fbbf24' }} /> 300+
+              <span className="h-0.5 w-4" style={{ background: '#2dd4bf' }} /> 100–300
+              <span className="h-0.5 w-4" style={{ background: '#94a3b8' }} /> &lt;100 kV
+            </span>
+          </div>
+        ) : null}
+
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
             <svg
@@ -118,6 +163,46 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate sites'}
             >
               <path d={data.outline.path} fill="#12301f" stroke="rgba(255,255,255,.18)" strokeWidth="0.6" />
+              {layers && show.roads
+                ? layers.roads.map((r, i) => (
+                    <polyline
+                      key={`r${i}`}
+                      points={r.p.map(([lon, lat]) => { const q = project(lon, lat); return `${q.x},${q.y}` }).join(' ')}
+                      fill="none"
+                      stroke="#8fa39b"
+                      strokeWidth={0.25}
+                      opacity={0.35}
+                    />
+                  ))
+                : null}
+              {layers && show.grid
+                ? layers.lines.map((l, i) => (
+                    <polyline
+                      key={`l${i}`}
+                      points={l.p.map(([lon, lat]) => { const q = project(lon, lat); return `${q.x},${q.y}` }).join(' ')}
+                      fill="none"
+                      stroke={VOLT_COLOR(l.v)}
+                      strokeWidth={0.45}
+                      opacity={0.85}
+                    />
+                  ))
+                : null}
+              {layers && show.grid
+                ? layers.substations.map(([lon, lat, v], i) => {
+                    const q = project(lon, lat)
+                    return <rect key={`s${i}`} x={q.x - 0.45} y={q.y - 0.45} width={0.9} height={0.9} fill={VOLT_COLOR(v)} opacity={0.9} />
+                  })
+                : null}
+              {layers && show.cities
+                ? layers.cities.map(([lon, lat, name], i) => {
+                    const q = project(lon, lat)
+                    return (
+                      <circle key={`c${i}`} cx={q.x} cy={q.y} r={0.7} fill="#f4f7f5" opacity={0.8}>
+                        <title>{name || ''}</title>
+                      </circle>
+                    )
+                  })
+                : null}
               {data.blocks.map((b, i) => {
                 const p = project(b.lon, b.lat)
                 const on = activeBlock === b
@@ -141,8 +226,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             </svg>
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
-                ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.`
-                : `Each dot is a candidate site; ${formatNumber(data.blocks.length, 0, lang)} of ${formatNumber(data.block_total, 0, lang)} are drawn, the brighter ones are the ten listed below.`}
+                ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
+                : `Each dot is a candidate site; ${formatNumber(data.blocks.length, 0, lang)} of ${formatNumber(data.block_total, 0, lang)} are drawn, the brighter ones are the ten listed below.${layers ? ' The lines are the grid and roads the ranking is built from.' : ''}`}
             </p>
           </div>
         ) : null}
