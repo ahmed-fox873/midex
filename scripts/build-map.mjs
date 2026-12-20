@@ -2,6 +2,7 @@
 // Everything is precomputed so the map never calls an API from the browser.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { solarScoreFromGhi, windScore } from './lib/model.mjs'
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname), '..')
 const CACHE = join(ROOT, '.cache')
@@ -52,10 +53,15 @@ for (const f of geo.features) {
     name_en: c?.name_en ?? p.ADMIN,
     name_ar: c?.name_ar ?? null,
     d,
-    solar: s?.solar?.best_quartile_score ?? null,
-    wind: s?.wind?.best_quartile_score ?? null,
+    solar: s?.solar?.top_quartile_insolation_kwh_m2_year == null
+      ? null
+      : Math.round(solarScoreFromGhi(s.solar.top_quartile_insolation_kwh_m2_year / 365.25) * 10) / 10,
+    wind: s?.wind?.top_quartile_raw_value == null
+      ? null
+      : Math.round(windScore(s.wind.top_quartile_raw_value) * 10) / 10,
     solar_cells: s?.solar?.cells ?? 0,
     solar_insolation: s?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
+    wind_50m: s?.wind?.top_quartile_raw_value ?? null,
     solar_cf: s?.solar?.cf_top_quartile ?? null,
     wind_cf: s?.wind?.cf_top_quartile ?? null,
     wind_cells: s?.wind?.cells ?? 0,
@@ -81,11 +87,8 @@ for (const s of shapes) {
   s.carbon_intensity = carbon.countries[s.iso]?.intensity ?? null
   s.carbon_year = carbon.countries[s.iso]?.latest_year ?? null
   const solar = s.solar, wind = s.wind
-  s.best = s.hydro_share !== null && s.hydro_share >= 20
-    ? 'hydro'
-    : solar === null && wind === null ? null
-    : (solar ?? -1) >= (wind ?? -1) ? 'solar' : 'wind'
-  s.best_score = s.best === 'hydro' ? s.hydro_share : s.best === 'solar' ? solar : s.best === 'wind' ? wind : null
+  s.best = solar === null && wind === null ? null : (solar ?? -1) >= (wind ?? -1) ? 'solar' : 'wind'
+  s.best_score = s.best === 'solar' ? solar : s.best === 'wind' ? wind : null
 }
 writeFileSync(join(OUT, 'world.json'), JSON.stringify({
   width: W, height: H,
@@ -158,8 +161,10 @@ for (const file of readdirSync(CACHE)) {
       if (!(typeof v === 'number' && v > -900)) continue
       const key = `${Math.floor(lon / 2) * 2},${Math.floor(lat / 2) * 2}`
       const b = windBins.get(key) ?? { lon: 0, lat: 0, sum: 0, n: 0 }
+      const clat = Math.floor(lat / 2) * 2 + 1
+      if (clat > 90 || clat < -90) continue
       b.lon = Math.floor(lon / 2) * 2 + 1
-      b.lat = Math.floor(lat / 2) * 2 + 1
+      b.lat = clat
       b.sum += v; b.n++
       windBins.set(key, b)
     }

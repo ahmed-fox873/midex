@@ -23,7 +23,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
   const ar = lang === 'ar'
   const [data, setData] = useState<Sites | null>(null)
   const [missing, setMissing] = useState(false)
-  const [active, setActive] = useState<number | null>(null)
+  const [activeBlock, setActiveBlock] = useState<Block | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -59,25 +59,25 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
     seen.add(key)
     return true
   }).slice(0, 10)
-  /** A parcel is labelled with a technology only when both resources are known for it. */
-  const techOf = (b: Block): { tech: Tech; cf: number } | null => {
+  /** A parcel is labelled with a technology only when both resources are known, and the label is the
+   *  cheaper of the two at that parcel, so the card's cost and its technology always agree. */
+  const optionsOf = (b: Block) => {
     if (typeof b.wind_ms !== 'number' || b.ghi_daily === null) return null
     const cfSolar = solarCf(b.ghi_daily)
     const cfWind = capacityFactor(b.wind_ms)
     if (!(cfSolar > 0) || !(cfWind > 0)) return null
-    return cfWind > cfSolar ? { tech: 'wind', cf: cfWind } : { tech: 'solar', cf: cfSolar }
+    const capacityMw = Math.round(b.area_km2 * MW_PER_KM2)
+    const solar = plantOutcome({ tech: 'solar', capacityMw, capacityFactor: cfSolar, iso3, gridIntensity })
+    const wind = plantOutcome({ tech: 'wind', capacityMw, capacityFactor: cfWind, iso3, gridIntensity })
+    if (!solar || !wind) return null
+    const cheaper = wind.lcoeUsdPerMwh < solar.lcoeUsdPerMwh ? { tech: 'wind' as Tech, cf: cfWind, out: wind } : { tech: 'solar' as Tech, cf: cfSolar, out: solar }
+    return { solar, wind, cheaper, capacityMw }
   }
-  const outcomeOf = (b: Block) => {
-    const pick = techOf(b)
-    if (!pick) return null
-    return plantOutcome({
-      tech: pick.tech,
-      capacityMw: Math.round(b.area_km2 * MW_PER_KM2),
-      capacityFactor: pick.cf,
-      iso3,
-      gridIntensity,
-    })
+  const techOf = (b: Block) => {
+    const o = optionsOf(b)
+    return o ? { tech: o.cheaper.tech, cf: o.cheaper.cf } : null
   }
+  const outcomeOf = (b: Block) => optionsOf(b)?.cheaper.out ?? null
   const project = (lon: number, lat: number) => ({
     x: ((lon + 180) / 360) * data.outline.width,
     y: ((90 - lat) / 180) * data.outline.height,
@@ -98,8 +98,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             <h2 className="text-lg font-semibold">{ar ? 'أراضي مرشحة للبناء' : 'Candidate land'}</h2>
             <p className="muted mt-1 max-w-2xl text-xs leading-relaxed">
               {ar
-                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% من الأراضي تمرّ، و${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ قوة الشمس + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
-                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% of the land passes, across ${formatNumber(data.block_total, 0, lang)} candidate sites of ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km². Ranking = 60% sunshine + 40% access (grid, road, city).`}
+                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% من الأراضي داخل مواقع مرشحة، و${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ قوة الشمس + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
+                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% of the land lies inside candidate sites, across ${formatNumber(data.block_total, 0, lang)} of them at ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km². Ranking = 60% sunshine + 40% access (grid, road, city).`}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -118,37 +118,52 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               aria-label={ar ? 'خريطة المواقع المرشحة' : 'Map of candidate sites'}
             >
               <path d={data.outline.path} fill="#12301f" stroke="rgba(255,255,255,.18)" strokeWidth="0.6" />
-              {top.map((b, i) => {
+              {data.blocks.map((b, i) => {
                 const p = project(b.lon, b.lat)
-                const on = active === i
+                const on = activeBlock === b
+                const listed = top.includes(b)
                 return (
-                  <g key={i} onClick={() => setActive(on ? null : i)} className="cursor-pointer">
-                    <circle cx={p.x} cy={p.y} r={on ? 2.2 : 1.4} fill={on ? '#f4f7f5' : '#34d399'} opacity={on ? 1 : 0.8} />
-                    <circle cx={p.x} cy={p.y} r={vbWidth / 55} fill="transparent" />
+                  <g key={i} onClick={() => setActiveBlock(on ? null : b)} className="cursor-pointer">
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={on ? 2.4 : listed ? 1.6 : 1.1}
+                      fill={on ? '#f4f7f5' : '#34d399'}
+                      opacity={on ? 1 : listed ? 0.9 : 0.45}
+                      stroke={listed && !on ? '#04140f' : 'none'}
+                      strokeWidth={0.4}
+                    />
+                    <circle cx={p.x} cy={p.y} r={vbWidth / 70} fill="transparent" />
                     <title>{`${b.lat.toFixed(2)}, ${b.lon.toFixed(2)} · ${b.score ?? ''}`}</title>
                   </g>
                 )
               })}
             </svg>
+            <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
+              {ar
+                ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.`
+                : `Each dot is a candidate site; ${formatNumber(data.blocks.length, 0, lang)} of ${formatNumber(data.block_total, 0, lang)} are drawn, the brighter ones are the ten listed below.`}
+            </p>
           </div>
         ) : null}
 
-        {active !== null && top[active] ? (() => {
-          const b = top[active]
-          const pick = techOf(b)
-          const out = outcomeOf(b)
+        {activeBlock ? (() => {
+          const b = activeBlock
+          const opts = optionsOf(b)
+          const pick = opts ? { tech: opts.cheaper.tech, cf: opts.cheaper.cf } : null
+          const out = opts ? opts.cheaper.out : null
           return (
             <div className="mt-4 rounded-xl border border-leaf-400/30 bg-leaf-400/5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="num text-xs text-white/60" dir="ltr">{b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
-                <button onClick={() => setActive(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
+                <button onClick={() => setActiveBlock(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
               </div>
               <div className="mt-2 space-y-1">
                 {parcelReason(b, {
                   lang: lang,
-                  tech: pick ? pick.tech : null,
-                  cfSolar: b.ghi_daily === null ? null : solarCf(b.ghi_daily),
-                  cfWind: typeof b.wind_ms === 'number' ? capacityFactor(b.wind_ms) : null,
+                  tech: opts ? opts.cheaper.tech : null,
+                  lcoeSolar: opts ? opts.solar.lcoeUsdPerMwh : null,
+                  lcoeWind: opts ? opts.wind.lcoeUsdPerMwh : null,
                   screens: data.meta.constraints ?? [],
                 }).map((line, k) => (
                   <p key={k} className="text-[11px] leading-relaxed text-white/75">{line}</p>
@@ -186,8 +201,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             return (
               <li
                 key={i}
-                onClick={() => setActive(active === i ? null : i)}
-                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs ${active === i ? 'border-leaf-400/60 bg-leaf-400/5' : 'border-white/8 hover:border-white/20'}`}
+                onClick={() => setActiveBlock(activeBlock === b ? null : b)}
+                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs ${activeBlock === b ? 'border-leaf-400/60 bg-leaf-400/5' : 'border-white/8 hover:border-white/20'}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="num text-white/50">{i + 1} · {b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>

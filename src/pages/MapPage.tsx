@@ -81,7 +81,17 @@ export function MapPage() {
       .catch((e: Error) => setError(e.message))
   }, [])
 
+  const MIN_CELLS = 16
+  const measured = (s: Shape, m: Mode): boolean => {
+    if (m === 'solar') return s.solar_cells >= MIN_CELLS
+    if (m === 'wind') return s.wind_cells >= MIN_CELLS
+    if (m === 'hydro') return s.hydro_share !== null
+    if (m === 'best') return s.best === 'solar' ? s.solar_cells >= MIN_CELLS : s.best === 'wind' ? s.wind_cells >= MIN_CELLS : false
+    return (s.solar_cells >= MIN_CELLS && s.solar !== null) || (s.wind_cells >= MIN_CELLS && s.wind !== null)
+  }
+
   const valueOf = (s: Shape, m: Mode): number | null => {
+    if (!measured(s, m)) return null
     if (m === 'solar') return s.solar
     if (m === 'wind') return s.wind
     if (m === 'hydro') return s.hydro_share

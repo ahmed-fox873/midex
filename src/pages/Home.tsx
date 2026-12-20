@@ -18,9 +18,11 @@ export function Home() {
 
   const shapes = world.data?.shapes ?? []
   const techCount = { solar: 0, wind: 0, hydro: 0 }
+  let hydroCount = 0
   let hydroLeader: { name: string; share: number } | null = null
   for (const sh of shapes) {
     if (sh.rankable && sh.best) techCount[sh.best] += 1
+    if (sh.rankable && sh.hydro_share !== null && sh.hydro_share >= 20) hydroCount += 1
     if (sh.hydro_share !== null && sh.hydro_share > 0 && (!hydroLeader || sh.hydro_share > hydroLeader.share)) {
       hydroLeader = { name: ar ? (sh.name_ar ?? sh.name_en) : sh.name_en, share: sh.hydro_share }
     }
@@ -99,7 +101,7 @@ export function Home() {
               <span className="text-sm font-semibold">{ar ? 'المائية (قائم)' : 'Hydro (existing)'}</span>
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#38bdf8' }} />
             </div>
-            <p className="num mt-2 text-2xl font-bold text-sky-300">{world.data ? formatNumber(techCount.hydro, 0, lang) : '—'}</p>
+            <p className="num mt-2 text-2xl font-bold text-sky-300">{world.data ? formatNumber(hydroCount, 0, lang) : '—'}</p>
             <p className="muted mt-1 text-[11px]">{ar ? 'دولة المائية فيها ٢٠٪ أو أكثر من الكهرباء' : 'countries where hydro is 20% or more of electricity'}</p>
             {hydroLeader ? (
               <p className="mt-2 text-[11px] text-white/70">

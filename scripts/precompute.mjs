@@ -252,8 +252,12 @@ async function buildGrid(countries, polygons, glaciers = []) {
     let acc = 0, median = medSorted[0].score
     for (const r of medSorted) { acc += r.area; if (acc >= areaSum / 2) { median = r.score; break } }
     const best = sorted[0]
+    // The score printed beside a value is the stated anchor applied to that value, so a reader who
+    // recomputes it from the number on the page gets the same answer. (A mean of cell scores would
+    // not: Chile's top quartile averages 8.94 m/s but only 90.3, where the anchor gives 98.8.)
+    const topRaw = top.reduce((t, r) => t + r.value * r.area, 0) / topArea
     return {
-      best_quartile_score: Math.round((top.reduce((s, r) => s + r.score * r.area, 0) / topArea) * 10) / 10,
+      best_quartile_score: Math.round(scorer(topRaw) * 10) / 10,
       median_score: Math.round(median * 10) / 10,
       best_lat: best.lat,
       best_lon: best.lon,

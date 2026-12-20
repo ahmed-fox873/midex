@@ -21,7 +21,7 @@ const n = (v: number | null | undefined, digits = 0) => formatNumber(v ?? null, 
 
 export function parcelReason(
   f: ParcelFacts,
-  opts: { lang: 'ar' | 'en'; tech: Tech | null; cfSolar: number | null; cfWind: number | null; screens: string[] },
+  opts: { lang: 'ar' | 'en'; tech: Tech | null; lcoeSolar: number | null; lcoeWind: number | null; screens: string[] },
 ): string[] {
   const ar = opts.lang === 'ar'
   const out: string[] = []
@@ -46,14 +46,14 @@ export function parcelReason(
     out.push(ar ? `الشمس غير متاحة لهذه القطعة، ${wind}.` : `Sunlight is not available for this parcel, ${wind}.`)
   }
 
-  // 2. which technology the two resources point to, with the number behind it
-  if (opts.tech) {
-    const cf = opts.tech === 'solar' ? opts.cfSolar : opts.cfWind
-    const other = opts.tech === 'solar' ? opts.cfWind : opts.cfSolar
+  // 2. which technology is cheaper here, with both costs shown, so the label and the price agree
+  if (opts.tech && opts.lcoeSolar !== null && opts.lcoeWind !== null) {
+    const mine = opts.tech === 'solar' ? opts.lcoeSolar : opts.lcoeWind
+    const other = opts.tech === 'solar' ? opts.lcoeWind : opts.lcoeSolar
     out.push(
       ar
-        ? `أفضل مورد فيها ${opts.tech === 'solar' ? 'الشمس' : 'الرياح'} بمعامل سعة ${n((cf ?? 0) * 100, 1)}% مقابل ${n((other ?? 0) * 100, 1)}% ${opts.tech === 'solar' ? 'للرياح' : 'للشمس'}.`
-        : `${opts.tech === 'solar' ? 'Solar' : 'Wind'} is the stronger resource here, at a ${n((cf ?? 0) * 100, 1)}% capacity factor against ${n((other ?? 0) * 100, 1)}% for ${opts.tech === 'solar' ? 'wind' : 'solar'}.`,
+        ? `${opts.tech === 'solar' ? 'الشمس' : 'الرياح'} أرخص هنا: ${n(mine, 1)} دولار للميجاوات ساعة مقابل ${n(other, 1)} ${opts.tech === 'solar' ? 'للرياح' : 'للشمس'}.`
+        : `${opts.tech === 'solar' ? 'Solar' : 'Wind'} is cheaper here at ${n(mine, 1)} $/MWh against ${n(other, 1)} for ${opts.tech === 'solar' ? 'wind' : 'solar'}.`,
     )
   }
 
