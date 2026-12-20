@@ -104,10 +104,19 @@ def download_pbf(iso3, iso2):
     path = os.path.join(PBF_DIR, f'{iso3}.osm.pbf')
     if os.path.exists(path) and os.path.getsize(path) > 1000:
         return path, None
+    # download to a .part and rename: a run that is killed mid-download used to leave a truncated
+    # file that looked cached, and every later pass failed on it with 'unexpected EOF'
+    part = path + '.part'
     try:
-        urllib.request.urlretrieve(url, path)
+        urllib.request.urlretrieve(url, part)
+        if os.path.getsize(part) < 1000:
+            os.remove(part)
+            return None, 'download was empty'
+        os.replace(part, path)
         return path, None
     except Exception as e:
+        if os.path.exists(part):
+            os.remove(part)
         return None, f'download failed: {e}'
 
 def extract_osm(path):
@@ -268,6 +277,9 @@ def stage_extract(iso3):
                            'source': 'Geofabrik extract', 'failed_tiles': []}, open(stage_path(iso3), 'w'))
                 return None
             except Exception as e:
+                # a truncated extract fails the same way every time, so it is discarded here
+                if 'EOF' in str(e) and os.path.exists(path):
+                    os.remove(path)
                 if source == 'pbf':
                     return f'extract pass failed: {e}'
         elif source == 'pbf':
