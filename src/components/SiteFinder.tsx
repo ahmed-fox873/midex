@@ -212,9 +212,9 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                     <circle
                       cx={p.x}
                       cy={p.y}
-                      r={on ? 2.2 : listed ? 1.3 : data.blocks.length > 200 ? 0.75 : 1.0}
+                      r={on ? 2.2 : listed ? 1.5 : data.blocks.length > 200 ? 0.9 : 1.1}
                       fill={on ? '#f4f7f5' : '#34d399'}
-                      opacity={on ? 1 : listed ? 0.9 : 0.45}
+                      opacity={on ? 1 : listed ? 0.95 : 0.6}
                       stroke={listed && !on ? '#04140f' : 'none'}
                       strokeWidth={0.4}
                     />
