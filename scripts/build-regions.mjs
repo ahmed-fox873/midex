@@ -128,8 +128,10 @@ for (const f of admin.features) {
 }
 
 mkdirSync(join(OUT, 'regions'), { recursive: true })
+// every write carries the time it was made, so a file can be dated without guessing
+const STAMP = new Date().toISOString()
 
-const index = { meta: { generated_at: scores.meta.generated_at, method_version: scores.meta.method_version, boundaries: 'Natural Earth 1:10m admin-1, public domain', grid: 'NASA POWER 1 degree solar, 0.5x0.625 degree wind, climatology 2001-2025' }, countries: {} }
+const index = { meta: { generated_at: STAMP, method_version: scores.meta.method_version, boundaries: 'Natural Earth 1:10m admin-1, public domain', grid: 'NASA POWER 1 degree solar, 0.5x0.625 degree wind, climatology 2001-2025' }, countries: {} }
 
 let written = 0
 for (const [iso, features] of byCountry) {
@@ -168,10 +170,17 @@ for (const [iso, features] of byCountry) {
       wind_cells: w.length,
       solar_cf: solar?.cf_top_quartile ?? null,
       solar_insolation: solar?.top_quartile_insolation_kwh_m2_year ?? null,
-      solar_score: solar?.best_quartile_score ?? null,
+      // the score is the stated anchor applied to the value shown beside it, as at country level
+      solar_score: solar?.top_quartile_insolation_kwh_m2_year == null
+        ? null
+        : Math.round(solarScoreFromGhi(solar.top_quartile_insolation_kwh_m2_year / 365.25) * 10) / 10,
       wind_cf: wind?.cf_top_quartile ?? null,
-      wind_score: wind?.best_quartile_score ?? null,
-      best: solar === null && wind === null ? null : (solar?.best_quartile_score ?? -1) >= (wind?.best_quartile_score ?? -1) ? 'solar' : 'wind',
+      wind_50m: wind?.top_quartile_raw_value ?? null,
+      wind_score: wind?.top_quartile_raw_value == null ? null : Math.round(windScore(wind.top_quartile_raw_value) * 10) / 10,
+      best: solar === null && wind === null
+        ? null
+        : (solar?.top_quartile_insolation_kwh_m2_year == null ? -1 : solarScoreFromGhi(solar.top_quartile_insolation_kwh_m2_year / 365.25))
+          >= (wind?.top_quartile_raw_value == null ? -1 : windScore(wind.top_quartile_raw_value)) ? 'solar' : 'wind',
     })
   }
   if (!regions.length) continue
@@ -179,9 +188,13 @@ for (const [iso, features] of byCountry) {
   // pipelines are not measuring the same thing and the build should say so
   const checkSolar = countrySolar.length ? aggregateCells(countrySolar, solarScoreFromGhi, solarCf) : null
   const checkWind = countryWind.length ? aggregateCells(countryWind, windScore, capacityFactor) : null
-  regions.sort((a, b) => (b.solar_score ?? -1) - (a.solar_score ?? -1))
+  // equal scores are ordered by the resource behind them, so a tie is still a ranking
+  regions.sort((a, b) =>
+    (b.solar_score ?? -1) - (a.solar_score ?? -1) ||
+    (b.solar_insolation ?? -1) - (a.solar_insolation ?? -1) ||
+    (b.wind_50m ?? -1) - (a.wind_50m ?? -1))
   writeFileSync(join(OUT, 'regions', `${iso}.json`), JSON.stringify({
-    meta: index.meta,
+    meta: { ...index.meta, generated_at: STAMP },
     iso3: iso,
     country_solar_cf: checkSolar?.cf_top_quartile ?? null,
     country_wind_cf: checkWind?.cf_top_quartile ?? null,
@@ -197,6 +210,7 @@ for (const [iso, features] of byCountry) {
   written++
 }
 
+index.meta.generated_at = STAMP
 writeFileSync(join(OUT, 'regions', 'index.json'), JSON.stringify(index))
 console.log(`regions: ${written} countries written`)
 

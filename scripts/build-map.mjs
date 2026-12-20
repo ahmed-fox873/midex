@@ -104,10 +104,13 @@ const rank = (tech) => shapes
     const av = tech === 'solar' ? a.solar : a.wind
     const bv = tech === 'solar' ? b.solar : b.wind
     if (bv !== av) return bv - av
-    return (b.solar_insolation ?? 0) - (a.solar_insolation ?? 0)
+    // equal scores are ordered by the resource behind them, so a tie is still a ranking
+    return tech === 'solar'
+      ? (b.solar_insolation ?? 0) - (a.solar_insolation ?? 0)
+      : (b.wind_50m ?? 0) - (a.wind_50m ?? 0)
   })
   .slice(0, 5)
-  .map((s) => ({ iso: s.iso, name_en: s.name_en, name_ar: s.name_ar, score: tech === 'solar' ? s.solar : s.wind, insolation: s.solar_insolation }))
+  .map((s) => ({ iso: s.iso, name_en: s.name_en, name_ar: s.name_ar, score: tech === 'solar' ? s.solar : s.wind, insolation: s.solar_insolation, wind_50m: s.wind_50m ?? null }))
 const def = 'EGY'
 const defaultShape = shapes.find((s) => s.iso === def)
 const defaultScore = scores.countries[def]

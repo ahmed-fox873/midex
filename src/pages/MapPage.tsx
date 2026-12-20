@@ -10,6 +10,7 @@ type Shape = {
   iso: string; name_en: string; name_ar: string | null; d: string
   solar: number | null; wind: number | null; solar_cells: number; wind_cells: number
   solar_insolation: number | null
+  wind_50m?: number | null
   solar_cf: number | null; wind_cf: number | null; hydro_share: number | null
   best: Tech | null; best_score: number | null
   carbon_intensity: number | null; carbon_year: number | null
@@ -115,7 +116,14 @@ export function MapPage() {
     return world.shapes
       .filter((s) => s.rankable)
       .filter((s) => valueOf(s, mode) !== null)
-      .sort((a, b) => Number(valueOf(b, mode) ?? -1) - Number(valueOf(a, mode) ?? -1))
+      .sort((a, b) => {
+        const diff = Number(valueOf(b, mode) ?? -1) - Number(valueOf(a, mode) ?? -1)
+        if (diff !== 0) return diff
+        // equal scores are ordered by the resource behind them, so a tie is still a ranking
+        return mode === 'wind'
+          ? (b.wind_50m ?? 0) - (a.wind_50m ?? 0)
+          : (b.solar_insolation ?? 0) - (a.solar_insolation ?? 0)
+      })
       .slice(0, 12)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, mode])
