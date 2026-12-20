@@ -7,7 +7,9 @@ inline, so no local OSM toolchain is involved.
 import json, os, time, urllib.parse, urllib.request
 
 UA = 'MidexSitingResearch/1.0 (land screening; contact ahissen617@gmail.com)'
-ENDPOINT = 'https://overpass-api.de/api/interpreter'
+# The main API first; the public mirror is used when the main one cannot be reached from here.
+# The mirror's data is a few months behind, so its extracts are marked as such by the caller.
+ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 
 AREA_TAGS = [
     ('natural', 'water'), ('natural', 'wetland'), ('landuse', 'reservoir'),
@@ -43,22 +45,28 @@ def query_for(bbox):
 
 def fetch(bbox, retries=2):
     """One tile. A body that arrives truncated is retried, and reported as 'truncated' so the caller
-    can split the tile instead of giving up on the country."""
+    can split the tile instead of giving up on the country. A host that cannot be reached is skipped."""
     body = urllib.parse.urlencode({'data': query_for(bbox)}).encode()
     last = None
-    for _ in range(retries + 1):
+    for attempt in range(retries + 1):
+        endpoint = ENDPOINTS[min(attempt, len(ENDPOINTS) - 1)]
         raw = None
         try:
-            req = urllib.request.Request(ENDPOINT, data=body, headers={'User-Agent': UA})
+            req = urllib.request.Request(endpoint, data=body, headers={'User-Agent': UA})
             with urllib.request.urlopen(req, timeout=110) as r:
                 raw = r.read().decode()
         except Exception as e:
             last = str(e)
-            time.sleep(3)
+            time.sleep(2)
             continue
         try:
             return json.loads(raw), None
         except json.JSONDecodeError:
+            if len(raw) < 5000:
+                # a short non-JSON body is the server refusing the query, not a truncated download
+                msg = ' '.join(raw.split())[:200]
+                last = f'server refused the query: {msg}'
+                break
             last = f'truncated response ({len(raw)} bytes)'
             time.sleep(2)
     return None, last

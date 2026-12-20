@@ -17,6 +17,9 @@ const CACHE = join(ROOT, '.cache')
 
 const admin = JSON.parse(readFileSync(join(CACHE, 'admin1.geojson'), 'utf8'))
 const scores = JSON.parse(readFileSync(join(OUT, 'scores.json'), 'utf8'))
+// the country scores exclude glaciated cells; the area layer must too, or Greenland disagrees with itself
+const glacierGeoms = JSON.parse(readFileSync(join(CACHE, 'naturalearth-glaciers.json'), 'utf8')).features.map((f) => f.geometry)
+const onGlacier = (lon, lat) => glacierGeoms.some((g) => inGeometry(lon, lat, g))
 
 const rings = (geometry) => {
   if (geometry.type === 'Polygon') return [geometry.coordinates]
@@ -86,7 +89,7 @@ const cellsIn = (index, geometry, bbox) => {
       if (!list) continue
       for (const c of list) {
         if (c.lon < bbox.minLon || c.lon > bbox.maxLon || c.lat < bbox.minLat || c.lat > bbox.maxLat) continue
-        if (inGeometry(c.lon, c.lat, geometry)) out.push(c)
+        if (inGeometry(c.lon, c.lat, geometry) && !onGlacier(c.lon, c.lat)) out.push(c)
       }
     }
   }
