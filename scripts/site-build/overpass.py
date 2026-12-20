@@ -43,7 +43,7 @@ def query_for(bbox):
         parts.append(f'way["{k}"="{v}"]({box});')
     return '[out:json][timeout:110];(' + ''.join(parts) + ');out geom;'
 
-def fetch(bbox, retries=2):
+def fetch(bbox, retries=5):
     """One tile. A body that arrives truncated is retried, and reported as 'truncated' so the caller
     can split the tile instead of giving up on the country. A host that cannot be reached is skipped."""
     body = urllib.parse.urlencode({'data': query_for(bbox)}).encode()
@@ -57,7 +57,7 @@ def fetch(bbox, retries=2):
                 raw = r.read().decode()
         except Exception as e:
             last = str(e)
-            time.sleep(2)
+            time.sleep(4)
             continue
         try:
             return json.loads(raw), None
@@ -197,7 +197,7 @@ def extract(bbox, tile_deg=6.0, cache_key=None, budget_s=None, cache_dir=None):
                 failed.append({'tile': t, 'error': 'not fetched yet (budget)'})
                 continue
             payload, err = fetch(t)
-            if err and 'truncated' in str(err) and _span(t) > 1.4:
+            if err and ('truncated' in str(err) or 'refused' in str(err)) and _span(t) > 2.5:
                 # mark it and stop here: its quarters are picked up by the next call, so the budget is
                 # never spent on four fetches that cannot all finish
                 mark_dense(cache_key, t, cache_dir)
