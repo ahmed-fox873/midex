@@ -6,7 +6,9 @@ type State<T> = { data: T | null; error: string | null; loading: boolean }
 const cache = new Map<string, unknown>()
 
 /** One shared init object: a fresh object each render would re-trigger the loading effect forever. */
-const REVALIDATE: RequestInit = { cache: 'no-cache' }
+// no-store, not no-cache: a stale copy of the map or summary data is how the two languages ended up
+// showing different counts of the same countries.
+const REVALIDATE: RequestInit = { cache: 'no-store' }
 
 async function loadJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (cache.has(path)) return cache.get(path) as T

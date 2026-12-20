@@ -20,8 +20,10 @@ export function Home() {
   const techCount = { solar: 0, wind: 0, hydro: 0 }
   let hydroCount = 0
   let hydroLeader: { name: string; share: number } | null = null
+  // the same 16-cell rule the map uses: a country counted here is one the map actually colours
   for (const sh of shapes) {
-    if (sh.rankable && sh.best) techCount[sh.best] += 1
+    const cells = sh.best === 'solar' ? sh.solar_cells : sh.best === 'wind' ? sh.wind_cells : 0
+    if (sh.rankable && sh.best && (cells ?? 0) >= 16) techCount[sh.best] += 1
     if (sh.rankable && sh.hydro_share !== null && sh.hydro_share >= 20) hydroCount += 1
     if (sh.hydro_share !== null && sh.hydro_share > 0 && (!hydroLeader || sh.hydro_share > hydroLeader.share)) {
       hydroLeader = { name: ar ? (sh.name_ar ?? sh.name_en) : sh.name_en, share: sh.hydro_share }
