@@ -238,17 +238,40 @@ def load_mosaic(bbox):
     for tx in range(x0, x1 + 1):
         for ty in range(y0, y1 + 1):
             path = f'/tmp/terrain/{z}_{tx}_{ty}.png'
-            if not os.path.exists(path):
+            url = f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{tx}/{ty}.png'
+
+            def fetch():
+                # a killed run used to leave a half-written tile that looked cached and silently
+                # blanked a whole tile of land, so tiles are downloaded to .part and renamed
+                part = path + '.part'
                 try:
-                    urllib.request.urlretrieve(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{tx}/{ty}.png', path)
+                    urllib.request.urlretrieve(url, part)
+                    os.replace(part, path)
+                    return True
                 except Exception:
-                    continue
+                    if os.path.exists(part):
+                        os.remove(part)
+                    return False
+
+            if not os.path.exists(path) and not fetch():
+                continue
             try:
                 mosaic.paste(Image.open(path).convert('RGB'), ((tx - x0) * 256, (ty - y0) * 256))
                 got += 1
             except Exception:
-                pass
-    return mosaic, z, x0, y0, got
+                # an unreadable cached tile is discarded and fetched once more before giving up
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+                if fetch():
+                    try:
+                        mosaic.paste(Image.open(path).convert('RGB'), ((tx - x0) * 256, (ty - y0) * 256))
+                        got += 1
+                    except Exception:
+                        pass
+    needed = (x1 - x0 + 1) * (y1 - y0 + 1)
+    return mosaic, z, x0, y0, got, needed
 
 STAGE = '/tmp/stage'
 os.makedirs(STAGE, exist_ok=True)
@@ -338,6 +361,15 @@ def wind_cells(minLon, minLat, maxLon, maxLat):
                     cells.append((clon, clat, v))
     return cells
 
+def tiles_for(iso3):
+    """Fetch and report terrain coverage for one country without screening it."""
+    meta = country_meta(iso3)
+    if not meta:
+        return f'{iso3}: not in Natural Earth'
+    mosaic, z, x0, y0, got, needed = load_mosaic(meta['bbox'])
+    return f'{iso3}: {got} of {needed} tiles at z{z}' + ('' if got == needed else '  <-- INCOMPLETE')
+
+
 def build(iso3, deadline):
     meta = country_meta(iso3)
     if not meta:
@@ -381,7 +413,11 @@ def build(iso3, deadline):
             if len(pts) >= 3:
                 md.polygon(pts, fill=255)
 
-    mosaic, z, x0, y0, tiles = load_mosaic(meta['bbox'])
+    mosaic, z, x0, y0, tiles, tiles_needed = load_mosaic(meta['bbox'])
+    # A missing terrain tile must never read as unsuitable land: without it every cell in that tile is
+    # skipped silently, which turns into a plausible-looking low percentage. Refuse to screen instead.
+    if tiles < tiles_needed:
+        return None, f'not screened: terrain coverage incomplete, {tiles} of {tiles_needed} tiles'
     def elev(lon, lat):
         n = 2 ** z
         xf = (lon + 180) / 360 * n
@@ -538,7 +574,7 @@ def build(iso3, deadline):
             'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland (cropland); meadow and grass are not excluded by the cropland filter', 'osm other', 'osm protected (incomplete)'],
             'sources': {'land': 'Natural Earth 110m, public domain', 'slope': 'AWS Terrain Tiles (Mapzen terrarium), public',
                         'exclusions': 'OpenStreetMap via Geofabrik, ODbL', 'resource': 'NASA POWER climatology 2001-2025, 1 degree'},
-            'terrain_zoom': z, 'tiles': tiles,
+            'terrain_zoom': z, 'tiles': tiles, 'tiles_needed': tiles_needed,
         },
         'coverage': {'land_cells': land_cells, 'suitable_cells': len(blocks) * BLOCK * BLOCK,
                      'share': round(len(blocks) * BLOCK * BLOCK / land_cells * 100, 1) if land_cells else None},
@@ -564,6 +600,10 @@ if __name__ == '__main__':
     if args and args[0].startswith('--only'):
         only = args[0].split('=')[1] if '=' in args[0] else args[1]
         args = args[1:] if '=' in sys.argv[1] else args[2:]
+    if only == 'tiles':
+        for iso in args:
+            print(tiles_for(iso), flush=True)
+        raise SystemExit(0)
     if only == 'extract':
         for iso in args:
             if time.time() > deadline:

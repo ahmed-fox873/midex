@@ -25,7 +25,7 @@ finishes and one deploy publishes the lot.
 | JOR | 62.5 | 62.5 | 0.0 |
 | KWT | 67.4 | pending | — |
 | LBN | 2.0 | 2.0 | 0.0 |
-| LBY | 48.1 | pending | — |
+| LBY | 48.1 | 48.3 | +0.2 |
 | MRT | 26.0 | 26.0 | 0.0 |
 | OMN | 73.6 | 73.6 | 0.0 |
 | PSE | 1.6 | 1.6 | 0.0 |
@@ -36,7 +36,7 @@ finishes and one deploy publishes the lot.
 | TUN | 45.8 | 46.3 | +0.5 |
 | YEM | 34.4 | 34.4 | 0.0 |
 
-Fifteen of twenty re-screened: only Tunisia (+0.5) and the UAE (+0.1) moved at all.
+Sixteen of twenty re-screened: only Tunisia (+0.5), Libya (+0.2) and the UAE (+0.1) moved at all.
 
 Pending and why:
 
@@ -49,3 +49,38 @@ Pending and why:
   91,650 land cells), so the loss is in the slope/terrain step: cells whose elevation lookup returns
   nothing are skipped silently. That is the next thing to isolate before Somalia is published. Somalia
   stays off the list.
+
+## Terrain coverage is now a gate, not a silent skip
+
+A missing or unreadable terrain tile used to blank a whole tile of land: every cell in it failed the
+elevation lookup and was skipped, and the country published a plausible-looking low percentage. Two
+things are fixed:
+
+1. `build()` refuses to publish when terrain coverage is incomplete and returns
+   `not screened: terrain coverage incomplete, X of Y tiles`. There is no partial number.
+2. Tiles are downloaded to a `.part` file and renamed, and a cached tile that cannot be opened is
+   deleted and fetched once more. The audit found exactly that case: `8_140_107.png` was 16,384 bytes
+   of a killed download, unreadable, and it understated Libya.
+
+## Tile audit of the twenty published countries
+
+All twenty were checked with `--only=tiles`:
+
+- 18 complete at the first pass.
+- Libya: 131 of 132 (the unreadable tile above). Re-screened with complete tiles: 48.1 -> 48.3.
+- Somalia: 314 of 315, same cause, now complete.
+
+No other published country was built with a missing tile.
+
+## Somalia is not a terrain case and not a meadow case
+
+With complete tiles and rule v2 it still reads 0.5% (492 of 91,650 land cells). The cause is neither
+terrain nor the cropland filter:
+
+- exclusions cover 19.3% of the land (water 9.6, urban 7.9, cropland 10.0 points of overlap);
+- sampled slopes pass on 97% of land cells;
+- but a candidate block is dropped when no power line is within reach, and Somalia has 77 mapped
+  transmission lines in the whole country.
+
+So the number measures "land near a mapped power line", not "suitable land". That is a rule question
+for main: keep such blocks with the grid marked unavailable, or state the rule on the page.
