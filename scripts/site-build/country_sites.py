@@ -11,7 +11,7 @@ Per country:
 Usage: python3 scripts/site-build/country_sites.py ISO3 [ISO3 ...]
 Writes public/data/sites/<ISO3>.json and updates public/data/sites/index.json as each country finishes.
 """
-import json, math, os, sys, time, urllib.request
+import glob, json, math, os, sys, time, urllib.request
 from collections import Counter
 from PIL import Image, ImageDraw
 
