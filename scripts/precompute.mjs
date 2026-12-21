@@ -90,6 +90,10 @@ async function loadCountries() {
   const raw = await cachedJson('worldbank-countries', 'https://api.worldbank.org/v2/country?format=json&per_page=400')
   const arNames = await cachedJson('cldr-ar', 'https://raw.githubusercontent.com/umpirsky/country-list/master/data/ar/country.json')
   const enNames = await cachedJson('cldr-en', 'https://raw.githubusercontent.com/umpirsky/country-list/master/data/en/country.json')
+  // Capital names in Arabic come from Wikidata, which carries a label for every national capital
+  // and a QID that makes the name answerable. The QID is stored beside the name; a capital with no
+  // Arabic label is left empty rather than shown in Latin on the Arabic page.
+  const wd = JSON.parse(readFileSync(join(CACHE, 'wikidata-capitals.json'), 'utf8'))
   const rows = raw[1].filter((r) => r.region?.value !== 'Aggregates')
   return rows.map((r) => ({
     iso3: r.id, iso2: r.iso2Code || null,
@@ -98,6 +102,13 @@ async function loadCountries() {
     // Arabic names come from CLDR's Arabic list for the same entities, written here so the Arabic
     // page never falls back to a Latin name
     name_ar: arNames[r.iso2Code] || AR_FALLBACK[String(r.id ?? '').toUpperCase()] || null,
+    ...(() => {
+      const list = wd.byIso2[String(r.iso2Code ?? '').toUpperCase()] ?? []
+      // prefer the capital the World Bank names, so the two languages describe the same city
+      const match = list.find((c) => c.ar && c.en && String(c.en).toLowerCase() === String(r.capitalCity ?? '').toLowerCase())
+        ?? list.find((c) => c.ar)
+      return match ? { capital_ar: match.ar, capital_qid: match.qid } : { capital_ar: null, capital_qid: null }
+    })(),
     region: r.region?.value ?? null, income: r.incomeLevel?.value ?? null,
     capital: r.capitalCity || null,
     lat: r.latitude ? Number(r.latitude) : null, lon: r.longitude ? Number(r.longitude) : null,

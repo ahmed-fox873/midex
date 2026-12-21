@@ -67,6 +67,9 @@ export const useCarbon = () => useJson<CarbonFile>(asset('data/carbon.json'), RE
 export type WorldShape = {
   iso: string; name_en: string; name_ar: string | null
   best: 'solar' | 'wind' | 'hydro' | null; best_score: number | null
+  /** the country-level resource scores, so a count can be stated with its rule beside it */
+  solar: number | null; wind: number | null
+  carbon_intensity: number | null
   hydro_share: number | null; rankable: boolean
   solar_cells: number; wind_cells: number
 }

@@ -36,6 +36,22 @@ export function Home() {
   const solarLead = summary.data?.top.solar?.[0] ?? null
   const windLead = summary.data?.top.wind?.[0] ?? null
 
+  // The headline count: sovereign states ranked on ONE grid, so the solar and wind totals describe
+  // the same countries and can be compared. The wind grid is about three times finer than the solar
+  // grid, so counting each technology on its own grid flatters wind; that count is kept, labelled,
+  // as a secondary figure.
+  const carbonByIso = carbon.data?.countries ?? {}
+  const onCommonGrid = shapes.filter((sh) => {
+    if (!sh.rankable) return false
+    if (!(sh.solar_cells >= 16)) return false
+    const ci = carbonByIso[sh.iso]
+    return ci ? ci.intensity !== null : false
+  })
+  const solarFirst = onCommonGrid.filter((sh) => sh.wind == null || sh.solar == null || sh.solar >= sh.wind).length
+  const commonTotal = onCommonGrid.length
+  const commonWind = commonTotal - solarFirst
+  const nativeTotal = techCount.solar + techCount.wind
+
   return (
     <div>
       <section className="shell pt-10 sm:pt-16">
@@ -100,6 +116,29 @@ export function Home() {
       </section>
 
       <section className="shell mt-10">
+        <div className="card">
+          <h2 className="text-sm font-semibold">{ar ? 'كم دولة مرتّبة' : 'How many countries are ranked'}</h2>
+          <p className="mt-2 text-2xl font-bold sm:text-3xl">
+            {world.data
+              ? (ar
+                  ? `${formatNumber(commonTotal, 0, lang)} دولة ذات سيادة مرتّبة · ${formatNumber(solarFirst, 0, lang)} الشمس أولًا · ${formatNumber(commonWind, 0, lang)} الرياح أولًا`
+                  : `${formatNumber(commonTotal, 0, lang)} sovereign states ranked · ${formatNumber(solarFirst, 0, lang)} solar-first · ${formatNumber(commonWind, 0, lang)} wind-first`)
+              : '—'}
+          </p>
+          <p className="muted mt-2 text-xs leading-relaxed">
+            {ar
+              ? 'محسوبة على شبكة واحدة بدرجة واحدة، بحد ١٦ خلية أرضية داخل الدولة وكثافة كربون شبكة من Ember، والتقنيتان على الشبكة نفسها فالمجموعان قابلان للمقارنة.'
+              : 'Counted on a common one-degree grid, at least 16 land cells inside the country and a non-null Ember grid intensity, both technologies on the same grid so the two totals are comparable.'}
+          </p>
+          <p className="muted mt-2 text-xs leading-relaxed text-white/50">
+            {ar
+              ? `${formatNumber(nativeTotal, 0, lang)} شكلًا قابلًا للترتيب بالحد نفسه على الشبكة الأصلية لكل تقنية، وغير قابل للمقارنة بين التقنيتين: شبكة الرياح أدقّ بنحو ثلاث مرات من شبكة الشمس، فالعدد يرفع نصيب الرياح.`
+              : `${formatNumber(nativeTotal, 0, lang)} rankable shapes with the same threshold applied on each technology's native grid, not comparable across technologies: the wind grid is about three times finer than the solar grid, so that count overstates wind.`}
+          </p>
+        </div>
+      </section>
+
+      <section className="shell mt-6">
         <div className="grid gap-3 sm:grid-cols-3">
           <Link to="/map?tech=solar" className="card group py-4 hover:border-white/20">
             <div className="flex items-center justify-between gap-2">

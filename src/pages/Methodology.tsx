@@ -34,6 +34,14 @@ const SOURCES: Src[] = [
     status: 'live',
   },
   {
+    key: 'wd', name: 'Wikidata', url: 'https://www.wikidata.org/', period: 'queried 21 December 2026', licence: 'CC0 1.0',
+    what_ar: 'أسماء العواصم بالعربية. يُحفظ مع كل اسم معرّفه (QID) في Wikidata، فمصدر الاسم قابل للمراجعة. العاصمة التي لا تحمل اسمًا عربيًا لا تُعرض بالعربية بدلًا من عرضها بحروف لاتينية.',
+    what_en: 'Capital city names in Arabic. Each name is stored with its Wikidata QID, so the source of the name can be checked. A capital with no Arabic label is left out of the Arabic page rather than shown in Latin letters.',
+    cadence_ar: 'مصدر مجتمعي متحرر، نسحب عند الحاجة.',
+    cadence_en: 'Community-maintained, pulled when needed.',
+    status: 'live',
+  },
+  {
     key: 'wb', name: 'World Bank Open Data', url: 'https://data.worldbank.org/', period: 'live', licence: 'CC BY 4.0',
     what_ar: 'قائمة الدول: رمز ISO، الإقليم، مستوى الدخل، العاصمة، الإحداثيات.',
     what_en: 'Country reference: ISO code, region, income level, capital, coordinates.',

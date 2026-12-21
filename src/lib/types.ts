@@ -6,6 +6,9 @@ export type Country = {
   region: string | null
   income: string | null
   capital: string | null
+  /** Arabic capital name from Wikidata, and the QID it came from; null where no Arabic label exists. */
+  capital_ar?: string | null
+  capital_qid?: string | null
   lat: number | null
   lon: number | null
 }

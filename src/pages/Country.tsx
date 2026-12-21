@@ -79,7 +79,11 @@ export function CountryPage() {
         <div>
           <h1 className="h-title text-3xl sm:text-4xl">{name}</h1>
           <p className="muted mt-2 text-sm">
-            {[regionLabel(country?.region, ar), incomeLabel(country?.income, ar), country?.capital].filter(Boolean).join(' · ')}
+            {[
+              regionLabel(country?.region, ar),
+              incomeLabel(country?.income, ar),
+              ar ? country?.capital_ar : country?.capital,
+            ].filter(Boolean).join(' · ')}
           </p>
           {site.data?.coverage?.physical_share != null ? (
             <p className="mt-2 max-w-2xl text-sm text-white/80">
