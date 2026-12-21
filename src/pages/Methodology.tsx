@@ -141,8 +141,8 @@ export function Methodology() {
             <p>
               <span className="chip chip-warn me-2">{t('modelled')}</span>
               {lang === 'ar'
-                ? 'سعة الرياح الفعلية مُنمذجة من متوسط السرعة عند ٥٠ مترًا بمنحنى قدرة توربين ٣ ميجاوات من الفئة الثانية وتوزيع رايلي وارتفاع محور ١٠٠ متر. وإنتاجية الخلايا في أطلس الشمس العالمي محاكاة أيضًا، ولذلك ستُعرض موسومة «مُنمذج» عند إضافتها.'
-                : 'Wind capacity factor is modelled from the 50 m mean speed with a generic 3 MW IEC class II power curve, a Rayleigh distribution and a 100 m hub height. PV yield in the Global Solar Atlas is a simulation as well, so it will be labelled modelled when added.'}
+                ? 'سعة الرياح الفعلية مُنمذجة من متوسط السرعة عند ٥٠ مترًا بمنحنى القدرة المنشور لتوربين Vestas V112-3.0 MW (مكتبة التوربينات في Open Energy Platform، رخصة ODbL)، مرفوعًا من ٥٠ مترًا إلى محور عند ٩٤ مترًا بقانون القوة السُبعية، ومُكامَلًا على توزيع رايلي. وإنتاجية الخلايا في أطلس الشمس العالمي محاكاة أيضًا، ولذلك ستُعرض موسومة «مُنمذج» عند إضافتها.'
+                : 'Wind capacity factor is modelled from the 50 m mean speed using the published Vestas V112-3.0 MW power curve (Open Energy Platform turbine library, ODbL), sheared from 50 m to a 94 m hub with a one-seventh power law and integrated over a Rayleigh distribution. PV yield in the Global Solar Atlas is a simulation as well, so it will be labelled modelled when added.'}
             </p>
             <p className="text-white/50">
               {lang === 'ar'
