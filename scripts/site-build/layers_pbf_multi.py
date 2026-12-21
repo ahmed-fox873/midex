@@ -175,7 +175,7 @@ def main(path, isos):
         if owner is None:
             continue
         if p in POWER_LINE:
-            pts = thin(coords, 0.05)
+            pts = thin(coords, 0.12)
             if len(pts) >= 2:
                 data[owner]['lines'].append({'p': pts, 'v': volts(tags.get('voltage'))})
         elif p == 'substation':
@@ -194,7 +194,7 @@ def main(path, isos):
                 'extract_date': stamp or 'unknown',
                 'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
             },
-            'lines': d['lines'][:4000], 'substations': d['subs'], 'roads': d['roads'][:3000], 'cities': d['cities'],
+            'lines': d['lines'][:2500], 'substations': d['subs'], 'roads': d['roads'][:1800], 'cities': d['cities'],
         }
         out = os.path.join(OUT, f'{iso}.json')
         json.dump(payload, open(out, 'w'))
