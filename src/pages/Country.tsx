@@ -7,6 +7,7 @@ import { SiteFinder } from '../components/SiteFinder'
 import { CountrySearch } from '../components/CountrySearch'
 import { Skeleton } from '../components/Skeleton'
 import { SourceChip } from '../components/Provenance'
+import { incomeLabel, regionLabel } from '../lib/labels'
 
 export function CountryPage() {
   const { iso3 } = useParams()
@@ -68,7 +69,7 @@ export function CountryPage() {
         <div>
           <h1 className="h-title text-3xl sm:text-4xl">{name}</h1>
           <p className="muted mt-2 text-sm">
-            {[country?.region, country?.income, country?.capital].filter(Boolean).join(' · ')}
+            {[regionLabel(country?.region, ar), incomeLabel(country?.income, ar), country?.capital].filter(Boolean).join(' · ')}
           </p>
           {site.data?.coverage?.physical_share != null ? (
             <p className="mt-2 max-w-2xl text-sm text-white/80">
