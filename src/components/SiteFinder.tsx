@@ -10,7 +10,7 @@ import { CountryMap } from './CountryMap'
 type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; wind_ms?: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
   meta: { country: string; grid_km: number; generated_at: string; constraints: string[] }
-  coverage: { land_cells: number; suitable_cells: number; share: number | null }
+  coverage: { land_cells: number; suitable_cells: number; share: number | null; physical_cells?: number; physical_share?: number | null; grid_reach_km?: number }
   outline: { path: string | null; width: number; height: number }
   bbox: [number, number, number, number]
   blocks: Block[]
@@ -120,8 +120,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             <h2 className="text-lg font-semibold">{ar ? 'أراضي مرشحة للبناء' : 'Candidate land'}</h2>
             <p className="muted mt-1 max-w-2xl text-xs leading-relaxed">
               {ar
-                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% من الأراضي داخل مواقع مرشحة، و${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ قوة الشمس + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
-                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.share ?? 0, 1, lang)}% of the land lies inside candidate sites, across ${formatNumber(data.block_total, 0, lang)} of them at ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km². Ranking = 60% sunshine + 40% access (grid, road, city).`}
+                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.physical_share ?? data.coverage.share ?? 0, 1, lang)}% من الأراضي تمرّ من الفحص المادي (التضاريس والاستبعادات والانحدار)؛ و${formatNumber(data.coverage.share ?? 0, 1, lang)}% منها أيضًا داخل مدى خط كهرباء مرسوم، عبر${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ قوة الشمس + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
+                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.physical_share ?? data.coverage.share ?? 0, 1, lang)}% of the land passes the physical screen (terrain, exclusions, slope); ${formatNumber(data.coverage.share ?? 0, 1, lang)}% also lies within reach of a mapped power line, across, across ${formatNumber(data.block_total, 0, lang)} of them at ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km². Ranking = 60% sunshine + 40% access (grid, road, city). A missing mapped line does not prove there is no grid.`}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">

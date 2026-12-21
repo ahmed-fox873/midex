@@ -152,6 +152,11 @@ export function Methodology() {
               ? 'الفحص يستبعد الزراعة في OpenStreetMap (المحاصيل)، والمروج والعشب لا يستبعدها فلتر المحاصيل. ويُستبعد كذلك الماء والعمران والمحميات والمنحدرات فوق ٥٪. ومرور القطعة يعني أنها ليست أرض محاصيل، ولا يعني أن الأرض غير مستغلة أو غير مطالب بها أو بلا قيود أو بلا اتفاق محلي مطلوب.'
               : 'The screen excludes OpenStreetMap farmland (cropland); meadow and grass are not excluded by that cropland filter. Water, built-up land, protected areas and slopes over 5% are excluded as well. A parcel passing says only that it is not cropland: it does not say the land is unused, unclaimed, unrestricted, or free of a required local agreement.'}
           </p>
+          <p className="muted mt-2 text-sm leading-relaxed">
+            {lang === 'ar'
+              ? 'تُعرض مساحتان لكل دولة: الأرض التي تمرّ من الفحص المادي وحده، والأرض التي تمرّ منه وتقع داخل مدى ٦٧ كم من خط كهرباء مرسوم على الخريطة. المسافة نفسها هي التي يستخدمها الترتيب. وغياب الخط المرسوم لا يثبت عدم وجود شبكة، فقد تكون الشبكة موجودة وغير مرسومة.'
+              : 'Two figures are shown for every country: the land that passes the physical screen alone, and the land that passes it and lies within 67 km of a mapped power line. That distance is the one the ranking uses. A missing mapped line does not prove there is no grid: the network can exist and simply not be mapped.'}
+          </p>
         </Panel>
       </section>
 

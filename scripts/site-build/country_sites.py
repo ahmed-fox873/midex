@@ -529,10 +529,14 @@ def build(iso3, deadline):
             ok[j][i] = True
 
     blocks = []
+    phys_blocks = 0
     for j in range(0, H - BLOCK + 1, BLOCK):
         for i in range(0, W - BLOCK + 1, BLOCK):
             if not all(ok[j + dj][i + di] for dj in range(BLOCK) for di in range(BLOCK)):
                 continue
+            # counted before the connection test: this is the land that passes the physical screen
+            # with no grid requirement, so a country with a thinly mapped grid can show both numbers
+            phys_blocks += 1
             lon = minLon + (i + BLOCK / 2) * step
             lat = maxLat - (j + BLOCK / 2) * step
             ghi = solar_at(lon, lat)
@@ -576,8 +580,16 @@ def build(iso3, deadline):
                         'exclusions': 'OpenStreetMap via Geofabrik, ODbL', 'resource': 'NASA POWER climatology 2001-2025, 1 degree'},
             'terrain_zoom': z, 'tiles': tiles, 'tiles_needed': tiles_needed,
         },
-        'coverage': {'land_cells': land_cells, 'suitable_cells': len(blocks) * BLOCK * BLOCK,
-                     'share': round(len(blocks) * BLOCK * BLOCK / land_cells * 100, 1) if land_cells else None},
+        'coverage': {
+            'land_cells': land_cells,
+            # 1. land that passes the physical screen: terrain, exclusions, slope. No grid requirement.
+            'physical_cells': phys_blocks * BLOCK * BLOCK,
+            'physical_share': round(phys_blocks * BLOCK * BLOCK / land_cells * 100, 1) if land_cells else None,
+            # 2. the same land, and within reach of a mapped transmission line. This is the headline.
+            'suitable_cells': len(blocks) * BLOCK * BLOCK,
+            'share': round(len(blocks) * BLOCK * BLOCK / land_cells * 100, 1) if land_cells else None,
+            'grid_reach_km': round(MAX_RING * 0.1 * 111, 0),
+        },
         'outline': {'path': shape['d'] if shape else None, 'width': world['width'], 'height': world['height']},
         'bbox': [minLon, minLat, maxLon, maxLat],
         'blocks': blocks[:400],
