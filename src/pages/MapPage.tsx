@@ -5,6 +5,7 @@ import { asset, formatNumber, useSiteIndex } from '../lib/data'
 import { SourceChip } from '../components/Provenance'
 import { Skeleton } from '../components/Skeleton'
 import { WorldMap, type Mark } from '../components/WorldMap'
+import { MapBoundary } from '../components/MapBoundary'
 import { Legend } from '../components/Legend'
 import { MapLegend } from '../components/MapLegend'
 import { plantOutcome, solarCf, type Tech } from '../lib/plant'
@@ -123,14 +124,14 @@ export function MapPage() {
           {!world ? (
             <Skeleton className="h-80" />
           ) : (
-            <WorldMap
+            <MapBoundary note={<p className="muted px-3 py-6 text-xs">{ar ? 'الخريطة لا تُرسم على هذا الجهاز (WebGL غير متاح). اختر دولة من البحث في الصفحة الرئيسية لترى أرقامها.' : 'The map cannot be drawn on this device (WebGL is unavailable). Pick a country from the search on the home page to see its numbers.'}</p>}><WorldMap
               tech={tech}
               layers={layers}
               selectedIso={selected?.iso ?? null}
               ar={ar}
               onSelectCountry={selectIso}
               onPickMark={(m) => { setMark(m); setSelected(null) }}
-            />
+            /></MapBoundary>
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">

@@ -81,7 +81,7 @@ export function Methodology() {
         <SourceChip source="Ember" period="2010–2025" kind="reported" />
         <SourceChip source="IRENA" period="2025 USD" kind="computed" />
         <SourceChip source="NASA POWER + turbine curve" period="v1" kind="modelled" />
-        <SourceChip source="Global Solar Atlas" period="planned enrichment" kind="modelled" />
+        <SourceChip source="Global Solar Atlas" period={lang === 'ar' ? 'إثراء مخطط' : 'planned enrichment'} kind="modelled" />
       </div>
 
       <section className="mt-10 grid gap-4 md:grid-cols-2">
@@ -202,15 +202,16 @@ export function Methodology() {
               {SOURCES.map((s) => (
                 <tr key={s.key} className="glass">
                   <td className="rounded-s-xl px-3 py-3 align-top">
-                    <a href={s.url} target="_blank" rel="noreferrer noopener" className="font-semibold text-leaf-300 hover:underline">{s.name}</a>
+                    {/* a source's published title, period and licence stay in their published language */}
+                    <a href={s.url} target="_blank" rel="noreferrer noopener" data-citation className="font-semibold text-leaf-300 hover:underline">{s.name}</a>
                     <div className="mt-1 text-[11px] text-white/40">
                       {s.status === 'live' ? (lang === 'ar' ? 'مستخدم في هذا البناء' : 'used in this build') : (lang === 'ar' ? 'إثراء مخطط' : 'planned enrichment')}
                     </div>
                   </td>
                   <td className="px-3 py-3 align-top text-white/75">{lang === 'ar' ? s.what_ar : s.what_en}</td>
                   <td className="rounded-e-xl px-3 py-3 align-top text-white/55">
-                    <div>{s.period}</div>
-                    <div className="text-xs">{s.licence}</div>
+                    <div data-citation>{s.period}</div>
+                    <div className="text-xs" data-citation>{s.licence}</div>
                     <div className="mt-1 text-[11px] text-white/35">{lang === 'ar' ? s.cadence_ar : s.cadence_en}</div>
                   </td>
                 </tr>
@@ -222,7 +223,7 @@ export function Methodology() {
 
       <section className="mt-10">
         <Panel title={lang === 'ar' ? 'الاستشهاد بالمصادر' : 'How to cite the data'}>
-          <div className="muted space-y-2 text-sm leading-relaxed">
+          <div className="muted space-y-2 text-sm leading-relaxed" data-citation>
             <p>NASA POWER Project, NASA Langley Research Center, <span className="text-white/80">power.larc.nasa.gov</span>, climatology 2001–2025.</p>
             <p>Ember (2026), <span className="text-white/80">Yearly Electricity Data</span>, ember-energy.org, CC BY 4.0.</p>
             <p>IRENA (2026), <span className="text-white/80">Renewable Power Generation Costs in 2025</span>, International Renewable Energy Agency, Abu Dhabi.</p>

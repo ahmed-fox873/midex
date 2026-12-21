@@ -8,6 +8,7 @@ import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
 import { Legend } from './Legend'
 import { MapLegend } from './MapLegend'
+import { MapBoundary } from './MapBoundary'
 // the map carries the whole map engine; it is fetched as its own chunk so the numbers arrive first
 /** Mounts children only when they are about to be seen: the map engine is the largest thing on the
  *  page and there is no reason to fetch it for a reader who never scrolls to the map. */
@@ -246,7 +247,7 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
 
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
-<InView><Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-white/5" />}>            <CountryMap
+<InView><MapBoundary note={<p className="muted px-3 py-6 text-xs">{ar ? 'الخريطة لا تُرسم على هذا الجهاز (WebGL غير متاح). الأرقام في القائمة بالأسفل كاملة.' : 'The map cannot be drawn on this device (WebGL is unavailable). The numbers in the list below are complete.'}</p>}><Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-white/5" />}>            <CountryMap
               iso3={iso3}
               bbox={data.bbox}
               blocks={data.blocks}
@@ -256,7 +257,7 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
               show={show}
               ar={ar}
               onPick={(b: Block) => setActiveBlock(b)}
-            /></Suspense></InView>
+            /></Suspense></MapBoundary></InView>
             <MapLegend scope="country" />
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
