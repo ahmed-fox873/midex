@@ -157,6 +157,11 @@ export function Methodology() {
               ? 'تُعرض مساحتان لكل دولة: الأرض التي تمرّ من الفحص المادي وحده، والأرض التي تمرّ منه وتقع داخل مدى ٦٧ كم من خط كهرباء مرسوم على الخريطة. المسافة نفسها هي التي يستخدمها الترتيب. وغياب الخط المرسوم لا يثبت عدم وجود شبكة، فقد تكون الشبكة موجودة وغير مرسومة.'
               : 'Two figures are shown for every country: the land that passes the physical screen alone, and the land that passes it and lies within 67 km of a mapped power line. That distance is the one the ranking uses. A missing mapped line does not prove there is no grid: the network can exist and simply not be mapped.'}
           </p>
+          <p className="muted mt-2 text-sm leading-relaxed">
+            {lang === 'ar'
+              ? 'الانحدار يُقاس على شبكة بخطوة ١.١ كم (٢.٢ كم في الدول الكبيرة) عند مراكز الخلايا، وليس على مسح تفصيلي لكل متر. لذلك قد توجد داخل قطعة ناجحة منحدرات محلية تتجاوز ٥٪ عند قياس أدق، والقطعة تعني أن الشبكة التي بُني عليها الفحص لم تجد فيها ما يتجاوز الحد.'
+              : 'Slope is measured on a 1.1 km grid (2.2 km for large countries) at cell centres, not surveyed metre by metre. A kept parcel can therefore contain local slopes above 5% under a finer measurement; the parcel means the grid the screen was built on found none.'}
+          </p>
         </Panel>
       </section>
 
