@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T11:05:27Z",
+ "generated_at": "2026-12-21T11:15:07Z",
  "published": [
   {
    "iso3": "ARE",
@@ -154,6 +154,14 @@
    "tiles_needed": 16
   },
   {
+   "iso3": "LBR",
+   "physical_share": 28.0,
+   "share": 8.3,
+   "blocks": 421,
+   "tiles": 49,
+   "tiles_needed": 49
+  },
+  {
    "iso3": "LBY",
    "physical_share": 91.3,
    "share": 44.4,
@@ -232,6 +240,14 @@
    "blocks": 1719,
    "tiles": 70,
    "tiles_needed": 70
+  },
+  {
+   "iso3": "SLE",
+   "physical_share": 6.8,
+   "share": 5.8,
+   "blocks": 227,
+   "tiles": 30,
+   "tiles_needed": 30
   },
   {
    "iso3": "SOM",
