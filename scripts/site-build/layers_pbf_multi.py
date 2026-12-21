@@ -132,7 +132,15 @@ def main(path, isos):
     small = filter_to_layers(path, path.replace('.osm.pbf', '-layers.osm.pbf'))
     print('filtered to', round(os.path.getsize(small) / 1e6, 1), 'MB in', round(time.time() - t0), 's', flush=True)
     fp = osmium.FileProcessor(small, osmium.osm.WAY | osmium.osm.NODE).with_locations()
-    stamp = extract_date(sys.argv[0] and os.environ.get('EXTRACT_URL') or None)
+    # EXTRACT_STAMP carries the source extract's own header timestamp when the file being read is a
+    # reduced copy of it and has no header of its own
+    stamp = os.environ.get('EXTRACT_STAMP') or extract_date(sys.argv[0] and os.environ.get('EXTRACT_URL') or None)
+    if not stamp:
+        # the extract's own header carries the snapshot time, so a layer file never says 'unknown'
+        try:
+            stamp = osmium.io.Reader(path).header().get('osmosis_replication_timestamp')
+        except Exception:
+            stamp = None
     for obj in fp:
         tags = obj.tags
         if obj.is_node():
