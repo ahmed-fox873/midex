@@ -370,6 +370,37 @@ def tiles_for(iso3):
     return f'{iso3}: {got} of {needed} tiles at z{z}' + ('' if got == needed else '  <-- INCOMPLETE')
 
 
+def write_status():
+    """The site's screening status, written from the same data the gate uses: which countries carry
+    parcel data, and which were refused for incomplete terrain coverage, with the tile counts."""
+    published = []
+    for f in sorted(os.listdir(OUT)):
+        if not f.endswith('.json') or f == 'index.json' or f == 'status.json':
+            continue
+        try:
+            d = json.load(open(os.path.join(OUT, f)))
+        except Exception:
+            continue
+        cov = d.get('coverage') or {}
+        published.append({'iso3': f[:-5], 'physical_share': cov.get('physical_share'),
+                          'share': cov.get('share'), 'blocks': d.get('block_total'),
+                          'tiles': (d.get('meta') or {}).get('tiles'),
+                          'tiles_needed': (d.get('meta') or {}).get('tiles_needed')})
+    held = []
+    for f in sorted(glob.glob('/tmp/stage/*.held.json')):
+        try:
+            held.append(json.load(open(f)))
+        except Exception:
+            continue
+    payload = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+               'published': published, 'held_back': held}
+    tmp = os.path.join(OUT, 'status.json.part')
+    with open(tmp, 'w') as fh:
+        json.dump(payload, fh, indent=1)
+    os.replace(tmp, os.path.join(OUT, 'status.json'))
+    return payload
+
+
 def build(iso3, deadline):
     meta = country_meta(iso3)
     if not meta:
@@ -649,6 +680,10 @@ if __name__ == '__main__':
             # a country that did not build must never appear in the manifest: anything reading it
             # would mark the country as having parcel data it does not have
             failed.append((iso, err))
+            if err and 'terrain coverage incomplete' in err:
+                rec = {'iso3': iso, 'reason': err}
+                json.dump(rec, open(f'/tmp/stage/{iso}.held.json', 'w'))
             print(f'{iso}: FAILED {err}', flush=True)
+    write_status()
     print('done:', [d['iso3'] for d in done])
     print('failed:', failed)

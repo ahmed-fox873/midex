@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { formatDate, formatNumber, useCarbon, useCountries, useRegions, useScores, type Region } from '../lib/data'
+import { formatDate, formatNumber, useCarbon, useCountries, useCountrySite, useRegions, useScores, type Region } from '../lib/data'
 import { PlantPlanner } from '../components/PlantPlanner'
 import { SiteFinder } from '../components/SiteFinder'
 import { CountrySearch } from '../components/CountrySearch'
@@ -17,6 +17,7 @@ export function CountryPage() {
   const scores = useScores()
   const carbon = useCarbon()
   const regionsFile = useRegions(iso)
+  const site = useCountrySite(iso)
 
   const [picked, setPicked] = useState<Region | null>(null)
   const [q, setQ] = useState('')
@@ -69,6 +70,20 @@ export function CountryPage() {
           <p className="muted mt-2 text-sm">
             {[country?.region, country?.income, country?.capital].filter(Boolean).join(' · ')}
           </p>
+          {site.data?.coverage?.physical_share != null ? (
+            <p className="mt-2 max-w-2xl text-sm text-white/80">
+              {ar
+                ? `${formatNumber(site.data.coverage.physical_share, 1, lang)}% من الأراضي تمرّ من الفحص المادي؛ و${formatNumber(site.data.coverage.share ?? 0, 1, lang)}% منها أيضًا داخل مدى خط كهرباء مرسوم (${formatNumber(site.data.coverage.grid_reach_km ?? 67, 0, lang)} كم)، عبر ${formatNumber(site.data.block_total ?? 0, 0, lang)} موقعًا.`
+                : `${formatNumber(site.data.coverage.physical_share, 1, lang)}% of the land passes the physical screen; ${formatNumber(site.data.coverage.share ?? 0, 1, lang)}% also lies within reach of a mapped power line (${formatNumber(site.data.coverage.grid_reach_km ?? 67, 0, lang)} km), across ${formatNumber(site.data.block_total ?? 0, 0, lang)} sites.`}
+            </p>
+          ) : null}
+          {site.data?.meta?.tiles != null ? (
+            <p className="mt-1 text-[11px] text-leaf-300/80">
+              {ar
+                ? `مُفحوصة: تغطية التضاريس كاملة، ${formatNumber(site.data.meta.tiles, 0, lang)} من ${formatNumber(site.data.meta.tiles_needed ?? site.data.meta.tiles, 0, lang)} مربّعًا عند المستوى ${site.data.meta.terrain_zoom ?? 9}.`
+                : `Screened: terrain coverage complete, ${formatNumber(site.data.meta.tiles, 0, lang)} of ${formatNumber(site.data.meta.tiles_needed ?? site.data.meta.tiles, 0, lang)} tiles at zoom ${site.data.meta.terrain_zoom ?? 9}.`}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <SourceChip source="NASA POWER" period="2001–2025" kind="reanalysis" href="https://power.larc.nasa.gov/" />

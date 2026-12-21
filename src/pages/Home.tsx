@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { formatDate, formatNumber, useCountries, useSummary, useWorld } from '../lib/data'
+import { formatDate, formatNumber, useCountries, useScreeningStatus, useSummary, useWorld } from '../lib/data'
 import { CountrySearch } from '../components/CountrySearch'
 import { HeroScene } from '../components/HeroScene'
 import { PlantPlanner } from '../components/PlantPlanner'
@@ -10,6 +10,7 @@ import { useReveal } from '../components/Reveal'
 export function Home() {
   const { t, lang } = useI18n()
   const ar = lang === 'ar'
+  const status = useScreeningStatus()
   const countries = useCountries()
   const summary = useSummary()
   const world = useWorld()
@@ -61,6 +62,32 @@ export function Home() {
           <div className="order-first flex justify-center lg:order-none lg:justify-end">
             <HeroScene className="max-w-[240px] sm:max-w-[280px] lg:max-w-[340px]" />
           </div>
+        </div>
+      </section>
+
+      <section className="shell mt-6">
+        <div className="card">
+          <h2 className="text-sm font-semibold">{ar ? 'حالة الفحص' : 'Screening status'}</h2>
+          {status.data ? (
+            <>
+              <p className="muted mt-1 text-xs leading-relaxed">
+                {ar
+                  ? `${formatNumber(status.data.published.length, 0, lang)} دولة منشورة، وتغطية التضاريس كاملة في كلٍّ منها. ${status.data.held_back.length === 0 ? 'لا توجد دولة موقوفة حاليًا: التغطية ناقصة هي السبب الوحيد لإيقاف دولة.' : `${formatNumber(status.data.held_back.length, 0, lang)} دولة موقوفة لأن تغطية تضاريسها ناقصة.`}`
+                  : `${formatNumber(status.data.published.length, 0, lang)} countries published, with complete terrain coverage in every one. ${status.data.held_back.length === 0 ? 'No country is currently held back: incomplete terrain coverage is the only reason a country is ever held.' : `${formatNumber(status.data.held_back.length, 0, lang)} countries are held back because their terrain coverage is incomplete.`}`}
+              </p>
+              {status.data.held_back.length > 0 ? (
+                <ul className="mt-2 space-y-1 text-xs">
+                  {status.data.held_back.map((h) => (
+                    <li key={h.iso3} className="text-amber-200/80">
+                      <span className="num">{h.iso3}</span> · {h.reason}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ) : (
+            <p className="muted mt-1 text-xs">{ar ? 'جارٍ التحميل' : 'Loading'}</p>
+          )}
         </div>
       </section>
 

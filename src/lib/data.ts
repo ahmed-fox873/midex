@@ -72,7 +72,21 @@ export type WorldShape = {
 }
 export const useWorld = () => useJson<{ shapes: WorldShape[] }>(asset('data/world.json'), REVALIDATE)
 
+/** The screening status: what carries parcel data, and what the terrain gate held back and why. */
+export const useScreeningStatus = () => useJson<{
+  generated_at: string
+  published: { iso3: string; physical_share: number | null; share: number | null; blocks: number | null; tiles: number | null; tiles_needed: number | null }[]
+  held_back: { iso3: string; reason: string }[]
+}>(asset('data/sites/status.json'), REVALIDATE)
+
 /** Which countries already have parcel-level land screening, from the manifest the pipeline writes. */
+/** One country's parcel file, so the headline numbers can be read above the fold. */
+export const useCountrySite = (iso3: string) => useJson<{
+  coverage?: { share?: number | null; physical_share?: number | null; grid_reach_km?: number | null }
+  block_total?: number
+  meta?: { tiles?: number; tiles_needed?: number; terrain_zoom?: number }
+}>(asset(`data/sites/${iso3}.json`), REVALIDATE)
+
 export const useSiteIndex = () => useJson<{ countries: Record<string, { iso3: string; blocks: number; coverage: number | null }> }>(
   asset('data/sites/index.json'),
   REVALIDATE,
