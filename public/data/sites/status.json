@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T08:14:54Z",
+ "generated_at": "2026-12-21T08:43:37Z",
  "published": [
   {
    "iso3": "ARE",
@@ -184,6 +184,14 @@
    "blocks": 4243,
    "tiles": 91,
    "tiles_needed": 91
+  },
+  {
+   "iso3": "UGA",
+   "physical_share": 49.7,
+   "share": 40.4,
+   "blocks": 5070,
+   "tiles": 80,
+   "tiles_needed": 80
   },
   {
    "iso3": "YEM",
