@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { asset, formatNumber } from '../lib/data'
 import { plantOutcome, solarCf, type Tech } from '../lib/plant'
@@ -6,8 +6,25 @@ import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
 import { Legend } from './Legend'
-import { lazy, Suspense as ReactSuspense } from 'react'
 // the map carries the whole map engine; it is fetched as its own chunk so the numbers arrive first
+/** Mounts children only when they are about to be seen: the map engine is the largest thing on the
+ *  page and there is no reason to fetch it for a reader who never scrolls to the map. */
+function InView({ children, className }: { children: React.ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    if (typeof IntersectionObserver === 'undefined') { setSeen(true); return }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect() }
+    }, { rootMargin: '400px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [seen])
+  return <div ref={ref} className={className}>{seen ? children : <div className="h-64 animate-pulse rounded-xl bg-white/5" />}</div>
+}
+
 const CountryMap = lazy(() =>
   import('./CountryMap').then((m) => ({ default: m.CountryMap as unknown as React.ComponentType<Record<string, unknown>> })),
 )
@@ -180,7 +197,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
 
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
-<ReactSuspense fallback={<div className="h-64 animate-pulse rounded-xl bg-white/5" />}>            <CountryMap
+<InView><Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-white/5" />}>            <CountryMap
               iso3={iso3}
               bbox={data.bbox}
               blocks={data.blocks}
@@ -190,7 +207,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               show={show}
               ar={ar}
               onPick={(b: Block) => setActiveBlock(b)}
-            /></ReactSuspense>
+            /></Suspense></InView>
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
