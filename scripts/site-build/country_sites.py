@@ -60,6 +60,7 @@ def admin1_geometries(iso3):
 # Natural Earth does not always use the ISO3 code a site URL uses.
 NE_ALIASES = {'PSE': 'PSX', 'XKX': 'KOS'}
 
+
 def country_meta(iso3):
     code = NE_ALIASES.get(iso3, iso3)
     feats = [f for f in NE['features'] if f['properties'].get('ADM0_A3') == code]

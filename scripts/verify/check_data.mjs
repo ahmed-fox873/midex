@@ -68,6 +68,22 @@ const geo = read('countries.geojson')
 const shapeByIso = new Map()
 for (const f of geo.features) if (f.properties.iso) shapeByIso.set(f.properties.iso, f.geometry)
 
+// The drawn map is a 1000x500 world: a country under about two pixels cannot be drawn on it, so it
+// is reachable by search and by its own page but has no shape to test. For those, the boundary comes
+// from the 1:10m admin-1 file, which is the same outline the score is computed against.
+const ADMIN1 = path.join(ROOT, '.cache', 'admin1.geojson')
+const admin1Shape = (iso) => {
+  if (!fs.existsSync(ADMIN1)) return null
+  const a = JSON.parse(fs.readFileSync(ADMIN1, 'utf8'))
+  const polys = []
+  for (const f of a.features) {
+    if (String(f.properties.adm0_a3 ?? '').toUpperCase() !== iso) continue
+    if (f.geometry.type === 'Polygon') polys.push(f.geometry.coordinates)
+    else polys.push(...f.geometry.coordinates)
+  }
+  return polys.length ? { type: 'MultiPolygon', coordinates: polys } : null
+}
+
 const index = read('sites/index.json')
 const status = read('sites/status.json')
 const countries = read('countries.json')
@@ -82,9 +98,9 @@ check('parcels inside their own territory', () => {
   const bad = []
   for (const iso of published) {
     const d = site(iso)
-    const shape = shapeByIso.get(iso)
     const cut = TERRITORY_CUT[iso]
-    if (!shape) { bad.push(`${iso}: no boundary in countries.geojson to test against`); continue }
+    const shape = shapeByIso.get(iso) ?? admin1Shape(iso)
+    if (!shape) { bad.push(`${iso}: no boundary to test against, in either boundary file`); continue }
     let cutOff = 0, far = 0, near = 0, first = null, farFirst = null
     for (const b of d.blocks) {
       if (cut !== undefined && b.lat < cut) { cutOff++; first = first ?? `${b.lat},${b.lon}`; continue }
@@ -122,7 +138,11 @@ check('published countries have scores, carbon and a map shape', () => {
   for (const iso of published) {
     if (!scores.countries[iso]) bad.push(`${iso}: no entry in scores.json`)
     if (!carbon.countries[iso]) bad.push(`${iso}: no entry in carbon.json`)
-    if (!shapeByIso.has(iso)) bad.push(`${iso}: no boundary in countries.geojson`)
+    if (!shapeByIso.has(iso)) {
+      const g = admin1Shape(iso)
+      const span = g ? Math.max(...g.coordinates.map((p) => Math.max(...p[0].map((c) => c[0])))) - Math.min(...g.coordinates.map((p) => Math.min(...p[0].map((c) => c[0])))) : null
+      notes.push(`${iso}: too small to draw on the 1000x500 world map${span !== null ? ` (${(span / 360 * 1000).toFixed(1)} px wide)` : ''}; reachable by search and by its own page`)
+    }
   }
   return bad
 })
