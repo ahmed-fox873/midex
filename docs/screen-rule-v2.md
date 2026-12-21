@@ -84,3 +84,35 @@ terrain nor the cropland filter:
 
 So the number measures "land near a mapped power line", not "suitable land". That is a rule question
 for main: keep such blocks with the grid marked unavailable, or state the rule on the page.
+
+## The reach was a search bound, not a rule (corrected 21 Dec)
+
+The headline number is supposed to be "land that passes the physical screen and is within reach of a
+mapped line". The build searched outward for a line and kept a parcel if it found one anywhere inside
+the search ring. That ring's outermost square reaches about 93 km on the diagonal, so parcels 68 to
+94 km from a line were counted as within reach. Somalia was the visible case: 31 of 123 parcels sat
+beyond 67 km and were inside the published 0.5.
+
+Found by hand spot-checking parcels, not by reading the code. The fix applies the reach as a test on
+the measured distance (`g_km > MAX_RING * 0.1 * 111` is rejected), so a parcel beyond reach is not a
+candidate site, is not listed and is not counted. Every country was rebuilt from its own staged
+extract, so source and rule are unchanged; only the second number moved, and the physical figure did
+not move anywhere.
+
+Physical / headline, before -> after: EGY 80.1/45.8 -> 41.7, LBY 91.3/48.3 -> 44.4, MRT 89.2/26.0 ->
+21.8, YEM 53.3/34.4 -> 28.4, IRQ 62.3/52.0 -> 46.1, OMN 75.9/73.6 -> 71.6, ERI 34.5/6.2 -> 4.2,
+BEN 32.8/29.5 -> 25.7, DJI 31.8/20.9 -> 17.0, SEN 19.6/18.3 -> 16.8, TGO 18.7/18.7 -> 17.7,
+SYR 43.6/42.4 -> 41.1, TUN 48.6/46.3 -> 44.0, ARE 43.2/42.9 -> 41.7, JOR 63.0/62.5 -> 61.3,
+SOM 62.0/0.5 -> 0.4. Unchanged (grid reaches all screened land): LBN 2.0, PSE 1.6, BHR 11.8,
+KWT 80.2, QAT 46.5.
+
+## Hand spot-check (scripts/site-build/spotcheck.py)
+
+Separate code that re-reads the raw sources: land by vector point-in-polygon on the Natural Earth
+polygon, exclusion areas by point-in-polygon on the reduced OSM extract, slope from the terrarium tile
+by hand, and distance to the nearest mapped power-line segment. Eight parcels each in Tunisia and
+Somalia, spread across the list rather than the top scorers. Result: all sixteen on land, inside no
+excluded area, slope 0.09-3.42% against the 5% limit, line distance within 0.1 km of the published
+value. Two tooling defects came out of it: the reduced-extract merge only globbed `part-*-nodes`
+(so a single-chunk reduction produced ways with no geometry) and the layer writer could print
+"unknown" as a source date for a reduced copy. Both fixed.
