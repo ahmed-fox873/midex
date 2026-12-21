@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T10:43:11Z",
+ "generated_at": "2026-12-21T10:52:28Z",
  "published": [
   {
    "iso3": "ARE",
@@ -32,6 +32,14 @@
    "blocks": 21,
    "tiles": 4,
    "tiles_needed": 4
+  },
+  {
+   "iso3": "CPV",
+   "physical_share": 2.8,
+   "share": 2.8,
+   "blocks": 7,
+   "tiles": 20,
+   "tiles_needed": 20
   },
   {
    "iso3": "DJI",
@@ -274,5 +282,18 @@
    "tiles_needed": 132
   }
  ],
- "held_back": []
+ "held_back": [
+  {
+   "iso3": "COM",
+   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands"
+  },
+  {
+   "iso3": "MUS",
+   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands"
+  },
+  {
+   "iso3": "STP",
+   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands"
+  }
+ ]
 }
