@@ -6,6 +6,7 @@ import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
 import { Legend } from './Legend'
+import { MapLegend } from './MapLegend'
 // the map carries the whole map engine; it is fetched as its own chunk so the numbers arrive first
 /** Mounts children only when they are about to be seen: the map engine is the largest thing on the
  *  page and there is no reason to fetch it for a reader who never scrolls to the map. */
@@ -122,11 +123,13 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
   }
   /** A distance the card prints. A line that crosses the parcel reads as a fraction under the display
    *  precision, so it says "<0.1 km" instead of a 0.0 that looks like a placeholder. */
+  // A distance the card prints. The unit stays Latin and the whole value is rendered as one isolated
+  // left-to-right run, so Arabic text around it cannot reorder the digits and the unit.
   const kmLabel = (v: number | null) => v === null
     ? t('unavailable')
     : v < 0.05
-      ? (ar ? '<0.1 كم' : '<0.1 km')
-      : `${formatNumber(v, 1, lang)} ${ar ? 'كم' : 'km'}`
+      ? '<0.1 km'
+      : `${formatNumber(v, 1, 'en')} km`
 
   /** The nearest city the layer file knows, so a parcel card can name a place and not only a point. */
   const placeOf = (b: Block): { name: string; km: number } | null => {
@@ -208,6 +211,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               ar={ar}
               onPick={(b: Block) => setActiveBlock(b)}
             /></Suspense></InView>
+            <MapLegend scope="country" />
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
@@ -237,10 +241,10 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="num text-white/50">{i + 1} · {b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
-                  <span className="num text-leaf-300" dir="ltr">{formatNumber(b.area_km2, 0, lang)} km²</span>
+                  <span className="num text-leaf-300"><bdi dir="ltr">{formatNumber(b.area_km2, 0, 'en')} km²</bdi></span>
                 </div>
                 <div className="muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
-                  <span dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : ''}</span>
+                  <bdi dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : ''}</bdi>
                   <span className="text-leaf-300">{ar ? 'الملاءمة' : 'score'} {b.score ?? '—'}</span>
                   <span className="text-white/35">{open ? (ar ? 'إغلاق' : 'close') : (ar ? 'التفاصيل' : 'details')}</span>
                 </div>
@@ -263,20 +267,20 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                       </div>
                     ) : null}
                     <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
-                      <div><dt className="text-white/45">{ar ? 'أقرب خط كهرباء' : 'nearest power line'}</dt><dd className="num" dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? ' · الفولتية غير مسجّلة' : ' · voltage not recorded') : ''}</dd></div>
-                      <div><dt className="text-white/45">{ar ? 'أقرب طريق' : 'nearest road'}</dt><dd className="num" dir="ltr">{b.road_km === null ? t('unavailable') : `${formatNumber(b.road_km, 1, lang)} km`}</dd></div>
-                      <div><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num" dir="ltr">{b.city_km === null ? t('unavailable') : `${formatNumber(b.city_km, 1, lang)} km`}</dd></div>
-                      <div><dt className="text-white/45">{ar ? 'الإشعاع اليومي' : 'daily irradiance'}</dt><dd className="num" dir="ltr">{b.ghi_daily === null ? t('unavailable') : `${formatNumber(b.ghi_daily, 2, lang)} kWh/m²/day`}</dd></div>
-                      <div><dt className="text-white/45">{ar ? 'سرعة الريح عند ٥٠ م' : 'wind speed at 50 m'}</dt><dd className="num" dir="ltr">{typeof b.wind_ms === 'number' ? `${formatNumber(b.wind_ms, 2, lang)} m/s` : t('unavailable')}</dd></div>
+                      <div><dt className="text-white/45">{ar ? 'أقرب خط كهرباء' : 'nearest power line'}</dt><dd className="num"><bdi dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? ' · voltage not recorded' : ''}</bdi></dd></div>
+                      <div><dt className="text-white/45">{ar ? 'أقرب طريق' : 'nearest road'}</dt><dd className="num"><bdi dir="ltr">{b.road_km === null ? t('unavailable') : `${formatNumber(b.road_km, 1, 'en')} km`}</bdi></dd></div>
+                      <div><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num"><bdi dir="ltr">{b.city_km === null ? t('unavailable') : `${formatNumber(b.city_km, 1, 'en')} km`}</bdi></dd></div>
+                      <div><dt className="text-white/45">{ar ? 'الإشعاع اليومي' : 'daily irradiance'}</dt><dd className="num"><bdi dir="ltr">{b.ghi_daily === null ? t('unavailable') : `${formatNumber(b.ghi_daily, 2, 'en')} kWh/m²/day`}</bdi></dd></div>
+                      <div><dt className="text-white/45">{ar ? 'سرعة الريح عند ٥٠ م' : 'wind speed at 50 m'}</dt><dd className="num"><bdi dir="ltr">{typeof b.wind_ms === 'number' ? `${formatNumber(b.wind_ms, 2, 'en')} m/s` : t('unavailable')}</bdi></dd></div>
                       {pick && out ? (
                         <>
                           <div><dt className="text-white/45">{ar ? 'التقنية الأنسب هنا' : 'cheaper technology here'}</dt><dd className="font-semibold">{pick.tech === 'solar' ? (ar ? 'شمسية' : 'solar') : (ar ? 'ريحية' : 'wind')}</dd></div>
-                          <div><dt className="text-white/45">{ar ? 'قدرة المحطة' : 'plant capacity'}</dt><dd className="num" dir="ltr">{formatNumber(capacity, 0, lang)} MW</dd></div>
-                          <div><dt className="text-white/45">{ar ? 'تكلفة الإنشاء' : 'build cost'}</dt><dd className="num" dir="ltr">{formatNumber(out.capexUsdM, 1, lang)} million USD</dd></div>
-                          <div><dt className="text-white/45">{ar ? 'تكلفة الكهرباء على مدى العمر' : 'lifetime cost of power'}</dt><dd className="num" dir="ltr">{formatNumber(out.lcoeUsdPerMwh, 1, lang)} USD/MWh</dd></div>
-                          <div><dt className="text-white/45">{ar ? 'الطاقة السنوية' : 'annual energy'}</dt><dd className="num" dir="ltr">{formatNumber(out.annualGwh, 0, lang)} GWh/yr</dd></div>
-                          <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل سنويًا' : 'fuel displaced a year'}</dt><dd className="num" dir="ltr">{formatNumber(out.barrelsYear / 1000, 0, lang)}k barrels/yr</dd></div>
-                          <div><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة سنويًا' : 'avoided emissions a year'}</dt><dd className="num text-leaf-300" dir="ltr">{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, lang)} t/yr`}</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'قدرة المحطة' : 'plant capacity'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(capacity, 0, 'en')} MW</bdi></dd></div>
+                          <div><dt className="text-white/45">{ar ? 'تكلفة الإنشاء' : 'build cost'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(out.capexUsdM, 1, 'en')} million USD</bdi></dd></div>
+                          <div><dt className="text-white/45">{ar ? 'تكلفة الكهرباء على مدى العمر' : 'lifetime cost of power'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(out.lcoeUsdPerMwh, 1, 'en')} USD/MWh</bdi></dd></div>
+                          <div><dt className="text-white/45">{ar ? 'الطاقة السنوية' : 'annual energy'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(out.annualGwh, 0, 'en')} GWh/yr</bdi></dd></div>
+                          <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل سنويًا' : 'fuel displaced a year'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(out.barrelsYear / 1000, 0, 'en')}k barrels/yr</bdi></dd></div>
+                          <div><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة سنويًا' : 'avoided emissions a year'}</dt><dd className="num text-leaf-300"><bdi dir="ltr">{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, 'en')} t/yr`}</bdi></dd></div>
                         </>
                       ) : null}
                     </dl>
