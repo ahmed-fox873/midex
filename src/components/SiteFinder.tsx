@@ -6,7 +6,11 @@ import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
 import { Legend } from './Legend'
-import { CountryMap } from './CountryMap'
+import { lazy, Suspense as ReactSuspense } from 'react'
+// the map carries the whole map engine; it is fetched as its own chunk so the numbers arrive first
+const CountryMap = lazy(() =>
+  import('./CountryMap').then((m) => ({ default: m.CountryMap as unknown as React.ComponentType<Record<string, unknown>> })),
+)
 
 type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; wind_ms?: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
 type Sites = {
@@ -51,7 +55,9 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
 
   useEffect(() => {
     let alive = true
-    fetch(asset(`data/sites/${iso3}.json`), { cache: 'no-cache' })
+    // default cache policy: 'no-cache' forced a revalidation of the parcel file on every visit, which
+    // is most of what made a country page feel slow on a phone
+    fetch(asset(`data/sites/${iso3}.json`))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: Sites) => { if (alive) setData(d) })
       .catch(() => { if (alive) setMissing(true) })
@@ -174,7 +180,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
 
         {data.outline.path ? (
           <div className="mt-4 overflow-hidden rounded-xl border border-white/8 bg-[#04140f]">
-            <CountryMap
+<ReactSuspense fallback={<div className="h-64 animate-pulse rounded-xl bg-white/5" />}>            <CountryMap
               iso3={iso3}
               bbox={data.bbox}
               blocks={data.blocks}
@@ -183,8 +189,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               layers={layers}
               show={show}
               ar={ar}
-              onPick={(b) => setActiveBlock(b)}
-            />
+              onPick={(b: Block) => setActiveBlock(b)}
+            /></ReactSuspense>
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
