@@ -155,7 +155,8 @@ def main(path, isos):
                 if is_sub:
                     data[iso]['subs'].append([round(lon, 3), round(lat, 3), volts(tags.get('voltage'))])
                 else:
-                    data[iso]['cities'].append([round(lon, 3), round(lat, 3), tags.get('name') or '', tags.get('place')])
+                    data[iso]['cities'].append([round(lon, 3), round(lat, 3), tags.get('name') or '', tags.get('place'),
+                                                tags.get('name:ar') or ''])
                 break
             continue
         p = tags.get('power')

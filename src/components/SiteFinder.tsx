@@ -24,7 +24,7 @@ type Layers = {
   lines: { p: [number, number][]; v: number | null }[]
   substations: [number, number, number | null][]
   roads: { p: [number, number][]; k: string | null }[]
-  cities: [number, number, string, string][]
+  cities: [number, number, string, string, string?][]
 }
 
 /** Voltage classes, so a 400 kV line and a 66 kV line cannot look alike. */
@@ -99,10 +99,14 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
   /** The nearest city the layer file knows, so a parcel card can name a place and not only a point. */
   const placeOf = (b: Block): { name: string; km: number } | null => {
     let best: { name: string; km: number } | null = null
-    for (const [lon, lat, city] of layers?.cities ?? []) {
-      if (!city) continue
+    for (const [lon, lat, city, , cityAr] of layers?.cities ?? []) {
+      // the Arabic page names the place in Arabic when the node carries a name:ar tag, and keeps the
+      // local name when it does not rather than inventing a transliteration
+      const latin = (city || '').replace(/[\u0600-\u06FF\u0750-\u077F]+[\s،,·]*/g, '').trim()
+      const label = ar ? (cityAr || city) : (latin || city)
+      if (!label) continue
       const km = Math.hypot((lon - b.lon) * 111.32 * Math.cos((b.lat * Math.PI) / 180), (lat - b.lat) * 110.57)
-      if (!best || km < best.km) best = { name: city, km }
+      if (!best || km < best.km) best = { name: label, km }
     }
     return best
   }
