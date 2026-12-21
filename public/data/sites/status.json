@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T07:58:50Z",
+ "generated_at": "2026-12-21T08:14:54Z",
  "published": [
   {
    "iso3": "ARE",
@@ -72,6 +72,14 @@
    "blocks": 3259,
    "tiles": 56,
    "tiles_needed": 56
+  },
+  {
+   "iso3": "KEN",
+   "physical_share": 46.9,
+   "share": 27.2,
+   "blocks": 8196,
+   "tiles": 180,
+   "tiles_needed": 180
   },
   {
    "iso3": "KWT",
