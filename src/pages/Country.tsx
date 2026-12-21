@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { formatDate, formatNumber, useCarbon, useCountries, useCountrySite, useRegions, useScores, type Region } from '../lib/data'
+import { formatDate, formatNumber, useCarbon, useCountries, useCountrySite, useRegions, useScreeningStatus, useScores, type Region } from '../lib/data'
 import { PlantPlanner } from '../components/PlantPlanner'
 import { SiteFinder } from '../components/SiteFinder'
 import { CountrySearch } from '../components/CountrySearch'
@@ -19,6 +19,8 @@ export function CountryPage() {
   const carbon = useCarbon()
   const regionsFile = useRegions(iso)
   const site = useCountrySite(iso)
+  const screening = useScreeningStatus()
+  const held = (screening.data?.held_back ?? []).find((h) => h.iso3 === iso)
 
   const [picked, setPicked] = useState<Region | null>(null)
   const [q, setQ] = useState('')
@@ -92,6 +94,16 @@ export function CountryPage() {
           {car ? <SourceChip source="Ember" period={String(car.latest_year)} kind="reported" href="https://ember-energy.org/data/yearly-electricity-data/" /> : null}
         </div>
       </header>
+
+      {held ? (
+        <div className="card mt-6 border-amber-300/25 bg-amber-300/5">
+          <p className="text-sm leading-relaxed">
+            {ar
+              ? `${name} مُفحوصة، لكن لا توجد فيها قطعة أرض تمرّ من الفحص عند شبكة ١.١ كم، لذلك لا تُعرض قطع فيها. السبب أن الجزر الصغيرة لا تحتوي على مربّع كامل من الخلايا الناجحة. ستُعرض عند تشغيل شبكة أدق للجزر الصغيرة.`
+              : `${name} was screened, but no parcel passes the screen at the 1.1 km grid, so no parcels are shown. On a small island there is no full block of passing cells left after the built-up, farmland and protected areas are removed. It will be listed when a finer grid is run for small islands.`}
+          </p>
+        </div>
+      ) : null}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[340px_1fr]">
         <aside className="space-y-3">

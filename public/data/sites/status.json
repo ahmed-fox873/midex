@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T10:54:53Z",
+ "generated_at": "2026-12-21T11:02:53Z",
  "published": [
   {
    "iso3": "ARE",
@@ -34,6 +34,14 @@
    "tiles_needed": 4
   },
   {
+   "iso3": "COG",
+   "physical_share": 55.3,
+   "share": 20.6,
+   "blocks": 3572,
+   "tiles": 168,
+   "tiles_needed": 168
+  },
+  {
    "iso3": "CPV",
    "physical_share": 2.8,
    "share": 2.8,
@@ -66,6 +74,14 @@
    "tiles_needed": 110
   },
   {
+   "iso3": "GAB",
+   "physical_share": 45.8,
+   "share": 22.1,
+   "blocks": 3043,
+   "tiles": 90,
+   "tiles_needed": 90
+  },
+  {
    "iso3": "GHA",
    "physical_share": 30.7,
    "share": 27.9,
@@ -88,6 +104,14 @@
    "blocks": 242,
    "tiles": 20,
    "tiles_needed": 20
+  },
+  {
+   "iso3": "GNQ",
+   "physical_share": 38.9,
+   "share": 38.9,
+   "blocks": 2133,
+   "tiles": 12,
+   "tiles_needed": 12
   },
   {
    "iso3": "IRQ",
