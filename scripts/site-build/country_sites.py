@@ -389,7 +389,9 @@ def write_status():
     held = []
     for f in sorted(glob.glob('/tmp/stage/*.held.json')):
         try:
-            held.append(json.load(open(f)))
+            rec = json.load(open(f))
+            rec.setdefault('code', 'terrain' if 'terrain' in str(rec.get('reason', '')) else 'no_parcel')
+            held.append(rec)
         except Exception:
             continue
     payload = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),

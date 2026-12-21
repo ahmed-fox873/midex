@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T10:52:28Z",
+ "generated_at": "2026-12-21T10:54:53Z",
  "published": [
   {
    "iso3": "ARE",
@@ -285,15 +285,18 @@
  "held_back": [
   {
    "iso3": "COM",
-   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands"
+   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands",
+   "code": "no_parcel"
   },
   {
    "iso3": "MUS",
-   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands"
+   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands",
+   "code": "no_parcel"
   },
   {
    "iso3": "STP",
-   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands"
+   "reason": "screened, but no 2x2 parcel of 1.1 km cells passes the screen; not listed until a finer grid is run for small islands",
+   "code": "no_parcel"
   }
  ]
 }

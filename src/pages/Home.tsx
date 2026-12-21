@@ -72,14 +72,19 @@ export function Home() {
             <>
               <p className="muted mt-1 text-xs leading-relaxed">
                 {ar
-                  ? `${formatNumber(status.data.published.length, 0, lang)} دولة منشورة، وتغطية التضاريس كاملة في كلٍّ منها. ${status.data.held_back.length === 0 ? 'لا توجد دولة موقوفة حاليًا: التغطية ناقصة هي السبب الوحيد لإيقاف دولة.' : `${formatNumber(status.data.held_back.length, 0, lang)} دولة موقوفة لأن تغطية تضاريسها ناقصة.`}`
-                  : `${formatNumber(status.data.published.length, 0, lang)} countries published, with complete terrain coverage in every one. ${status.data.held_back.length === 0 ? 'No country is currently held back: incomplete terrain coverage is the only reason a country is ever held.' : `${formatNumber(status.data.held_back.length, 0, lang)} countries are held back because their terrain coverage is incomplete.`}`}
+                  ? `${formatNumber(status.data.published.length, 0, lang)} دولة منشورة. ${status.data.held_back.length === 0 ? 'لا توجد دولة موقوفة حاليًا.' : `${formatNumber(status.data.held_back.length, 0, lang)} دولة مُفحوصة وغير معروضة، والسبب مكتوب أمام كل واحدة.`}`
+                  : `${formatNumber(status.data.published.length, 0, lang)} countries published. ${status.data.held_back.length === 0 ? 'No country is currently held back.' : `${formatNumber(status.data.held_back.length, 0, lang)} countries were screened and are not listed; the reason is written beside each.`}`}
               </p>
               {status.data.held_back.length > 0 ? (
                 <ul className="mt-2 space-y-1 text-xs">
                   {status.data.held_back.map((h) => (
                     <li key={h.iso3} className="text-amber-200/80">
-                      <span className="num">{h.iso3}</span> · {h.reason}
+                      <span className="num">{h.iso3}</span> ·{' '}
+                      {(h as { code?: string }).code === 'no_parcel'
+                        ? (ar
+                            ? 'لا توجد قطعة أرض تمرّ من الفحص عند شبكة ١.١ كم؛ تُعرض عند تشغيل شبكة أدق للجزر الصغيرة.'
+                            : 'no parcel passes the screen at the 1.1 km grid; it will be listed when a finer grid is run for small islands.')
+                        : h.reason}
                     </li>
                   ))}
                 </ul>
