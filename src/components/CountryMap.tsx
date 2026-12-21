@@ -160,6 +160,37 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.4, 7, 4.4, 11, 6.5],
         },
       })
+      // River reaches: a different kind of thing from the land, so a different visual language -
+      // thin cyan lines with no fill, and flagged reaches (a known structure or a large fall) dashed
+      // and amber, so the map carries the same distinction the table carries.
+      fetch(asset(`data/hydro/${iso3}.json`))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((h: { reaches: { p: [number, number][]; flag?: string; mw: number }[] }) => {
+          if (!map.current) return
+          const feats = (h.reaches ?? []).map((r2) => ({
+            type: 'Feature' as const,
+            properties: { flag: r2.flag ?? '', mw: r2.mw },
+            geometry: { type: 'LineString' as const, coordinates: r2.p },
+          }))
+          const src = { type: 'geojson' as const, data: { type: 'FeatureCollection' as const, features: feats } }
+          map.current.addSource('hydro', src)
+          map.current.addLayer({
+            id: 'hydro',
+            type: 'line',
+            source: 'hydro',
+            filter: ['==', ['get', 'flag'], ''],
+            paint: { 'line-color': '#38bdf8', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 8, 1.6], 'line-opacity': 0.7 },
+          })
+          map.current.addLayer({
+            id: 'hydro-flag',
+            type: 'line',
+            source: 'hydro',
+            filter: ['!=', ['get', 'flag'], ''],
+            paint: { 'line-color': '#fbbf24', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.4, 8, 2.6], 'line-opacity': 0.9, 'line-dasharray': [2, 1] },
+          })
+        })
+        .catch(() => { /* no hydro layer for this country: nothing is drawn, and nothing is claimed */ })
+
       m.addSource('listed', { type: 'geojson', data: { type: 'FeatureCollection', features: listed.map((b, i) => pt(b, i, true)) } })
       m.addLayer({
         id: 'listed',
