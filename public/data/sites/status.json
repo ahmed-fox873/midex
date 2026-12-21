@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T10:24:47Z",
+ "generated_at": "2026-12-21T10:43:11Z",
  "published": [
   {
    "iso3": "ARE",
@@ -130,6 +130,14 @@
    "tiles_needed": 132
   },
   {
+   "iso3": "LSO",
+   "physical_share": 0.6,
+   "share": 0.6,
+   "blocks": 10,
+   "tiles": 16,
+   "tiles_needed": 16
+  },
+  {
    "iso3": "MAR",
    "physical_share": 45.4,
    "share": 34.2,
@@ -200,6 +208,14 @@
    "blocks": 92,
    "tiles": 315,
    "tiles_needed": 315
+  },
+  {
+   "iso3": "SWZ",
+   "physical_share": 8.7,
+   "share": 8.7,
+   "blocks": 360,
+   "tiles": 12,
+   "tiles_needed": 12
   },
   {
    "iso3": "SYR",
