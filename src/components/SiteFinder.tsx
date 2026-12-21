@@ -215,7 +215,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                 <div><dt className="text-white/45">{ar ? 'المساحة' : 'area'}</dt><dd className="num">{formatNumber(b.area_km2, 0, lang)} km²</dd></div>
                 <div><dt className="text-white/45">{ar ? 'الإشعاع' : 'irradiance'}</dt><dd className="num">{b.ghi_daily === null ? t('unavailable') : `${formatNumber(b.ghi_daily, 2, lang)} kWh/m²/d`}</dd></div>
                 <div><dt className="text-white/45">{ar ? 'الريح ٥٠ م' : 'wind 50 m'}</dt><dd className="num">{typeof b.wind_ms === 'number' ? `${formatNumber(b.wind_ms, 2, lang)} m/s` : t('unavailable')}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'أقرب خط' : 'nearest line'}</dt><dd className="num">{b.grid_kv ? `${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? 'غير معروف' : 'unknown') : '—'} · {b.grid_km ?? '—'} km</dd></div>
+                <div><dt className="text-white/45">{ar ? 'أقرب خط' : 'nearest line'}</dt><dd className="num">{b.grid_km === null ? t('unavailable') : `${formatNumber(b.grid_km, 1, lang)} km`}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? ' · الفولتية غير مسجّلة' : ' · voltage not recorded') : ''}</dd></div>
                 <div><dt className="text-white/45">{ar ? 'الطريق' : 'road'}</dt><dd className="num">{b.road_km ?? '—'} km</dd></div>
                 <div><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num">{b.city_km === null ? t('unavailable') : `${formatNumber(b.city_km, 1, lang)} km`}</dd></div>
                 {pick && out ? (
@@ -252,7 +252,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                 <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
                   <span>
                     {ar ? 'أقرب خط' : 'line'}{' '}
-                    {b.grid_kv ? `${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? 'غير معروف' : 'unknown') : '—'} · {b.grid_km ?? '—'} km
+                    {b.grid_km === null ? t('unavailable') : `${formatNumber(b.grid_km, 1, lang)} km`}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? ' · الفولتية غير مسجّلة' : ' · voltage not recorded') : ''}
                   </span>
                   <span>{ar ? 'الطريق' : 'road'} {b.road_km ?? '—'} km</span>
                   <span>{ar ? 'مدينة' : 'city'} {b.city_km ?? '—'} km</span>
