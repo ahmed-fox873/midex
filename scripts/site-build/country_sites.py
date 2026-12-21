@@ -573,7 +573,14 @@ def build(iso3, deadline):
             ghi = solar_at(lon, lat)
             g_km, klass, kv = nearest_voltage(lon, lat)
             r_km, _ = nearest(road_b, lon, lat)
-            c_km, _ = nearest(city_b, lon, lat, max_ring=20)
+            # the nearest place is searched exactly, not inside a ring: a desert parcel 300 km from the
+            # nearest town has that distance, and 'unavailable' is reserved for a country with no places
+            c_km = None
+            for c in cities:
+                d = math.hypot((c[0] - lon) * 111.32 * math.cos(math.radians(lat)), (c[1] - lat) * 110.54)
+                if c_km is None or d < c_km:
+                    c_km = d
+            c_km = None if c_km is None else round(c_km, 1)
             if g_km is None or r_km is None or not ghi:
                 continue
             # the headline rule: land that passes the physical screen and is within reach of a mapped
