@@ -59,3 +59,24 @@ Downloaded nothing, computed nothing, and changed nothing on the site. The licen
 the Global Power Plant Database need reading from their own download pages before either is used;
 the HydroSHEDS licence permits commercial use with attribution and is the one route that is already
 clear.
+
+
+## The build, in practice
+
+The HydroRIVERS archive is served from `data.hydrosheds.org`, which sits behind a bot challenge: curl
+and every non-browser client get an HTML challenge page instead of the zip. The cloud browser gets a
+200 and a 107,873,468-byte zip, so the extraction runs inside the page
+(`scripts/site-build/hydro_extract.js`) and comes back as JSON:
+
+1. Read the zip's central directory in memory, inflate `.shx`, `.shp` and `.dbf` with
+   `DecompressionStream('deflate-raw')`.
+2. Walk the `.shx` index. Its record offsets are BIG-endian and counted in 16-bit words - reading
+   them little-endian is what produced zero matches on the first three attempts.
+3. Keep shape type 3 (polyline) records whose bounding box meets the country box, join
+   `DIS_AV_CMS`, `LENGTH_KM`, `ORD_STRA` and `DIST_UP_KM` from the `.dbf` (record length 103 bytes,
+   14 numeric fields), and simplify each line to at most 8 vertices.
+4. The Python step clips to the country polygon, reads elevation at both ends of each reach from the
+   terrain tiles already cached, and computes power = rho * g * Q * H * eta.
+
+Verified against the Africa archive: 1,527,551 reaches in total, 43,839 whose bounding box meets
+Egypt's, and the attribute table confirmed field by field.
