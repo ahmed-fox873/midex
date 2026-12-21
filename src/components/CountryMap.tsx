@@ -13,7 +13,7 @@ type Props<B extends BlockLike> = {
   blocks: B[]
   listed: B[]
   active: B | null
-  layers: { lines: Line[]; substations: [number, number, number | null][]; roads: Road[]; cities: [number, number, string, string][] } | null
+  layers: { lines: Line[]; substations: [number, number, number | null][]; roads: Road[]; cities: [number, number, string, string, string?][] } | null
   show: { grid: boolean; roads: boolean; cities: boolean }
   ar: boolean
   onPick: (b: B | null) => void

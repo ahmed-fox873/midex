@@ -19,7 +19,7 @@ type LayerFile = {
   lines: { p: [number, number][]; v: number | null }[]
   substations: [number, number, number | null][]
   roads: { p: [number, number][]; k: string | null }[]
-  cities: [number, number, string, string][]
+  cities: [number, number, string, string, string?][]
 }
 
 const VOLT = ['case', ['<', ['get', 'kv'], 0], '#7c8a85', ['>=', ['get', 'kv'], 300], '#fbbf24', ['>=', ['get', 'kv'], 100], '#2dd4bf', '#94a3b8'] as unknown as maplibregl.ExpressionSpecification
