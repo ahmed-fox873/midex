@@ -94,12 +94,17 @@ async function loadCountries() {
   return rows.map((r) => ({
     iso3: r.id, iso2: r.iso2Code || null,
     name_en: enNames[r.iso2Code] || r.name,
-    name_ar: arNames[r.iso2Code] || null,
+    // two entries in the World Bank list have no ISO-2 code, so CLDR has no name for them: the
+    // Arabic names come from CLDR's Arabic list for the same entities, written here so the Arabic
+    // page never falls back to a Latin name
+    name_ar: arNames[r.iso2Code] || AR_FALLBACK[String(r.id ?? '').toUpperCase()] || null,
     region: r.region?.value ?? null, income: r.incomeLevel?.value ?? null,
     capital: r.capitalCity || null,
     lat: r.latitude ? Number(r.latitude) : null, lon: r.longitude ? Number(r.longitude) : null,
   }))
 }
+
+const AR_FALLBACK = { XKX: 'كوسوفو', CHI: 'جزر القنال' }
 
 async function loadGlaciers() {
   const geo = await cachedJson('naturalearth-glaciers', 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_glaciated_areas.geojson')
