@@ -79,7 +79,7 @@ export function CountryPage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[340px_1fr]">
         <aside className="space-y-3">
-          <div className="card">
+          <div className={regions.length ? 'card' : 'card hidden'}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-base font-semibold">{ar ? 'مناطق الدولة' : 'Areas of the country'}</h2>
               <span className="text-[11px] text-white/40">{regions.length || '—'}</span>
