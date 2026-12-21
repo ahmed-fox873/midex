@@ -26,40 +26,6 @@ export function SourceChip({ source, period, kind, href }: { source: string; per
   ) : body
 }
 
-export function Metric({
-  label, value, unit, source, period, kind, href, digits = 0, fallbackWhy,
-}: {
-  label: string
-  value: number | null | undefined
-  unit?: string
-  source: string
-  period: string
-  kind: Kind
-  href?: string
-  digits?: number
-  fallbackWhy?: string
-}) {
-  const { t } = useI18n()
-  const missing = value === null || value === undefined || Number.isNaN(value)
-  const { shown: animated, ref } = useCountUp(missing ? null : value)
-  const shown = missing
-    ? t('unavailable')
-    : new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(animated ?? value)
-
-  return (
-    <div className="card rise">
-      <div className="muted text-xs font-medium">{label}</div>
-      <div ref={ref as React.RefObject<HTMLDivElement>} className={`num mt-2 text-3xl font-bold ${missing ? 'text-white/35' : 'text-paper'}`}>
-        {shown}
-        {!missing && unit ? <span className="ms-1.5 text-sm font-medium text-white/55">{unit}</span> : null}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <SourceChip source={source} period={period} kind={kind} href={href} />
-      </div>
-      {missing && fallbackWhy ? <p className="muted mt-2 text-xs">{fallbackWhy}</p> : null}
-    </div>
-  )
-}
 
 export function Panel({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   const ref = useReveal<HTMLElement>()
