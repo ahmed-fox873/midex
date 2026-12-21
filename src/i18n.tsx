@@ -9,6 +9,7 @@ const dict: Dict = {
   tagline: { ar: 'أين تتوفر موارد الطاقة المتجددة في العالم؟', en: 'Where are renewable resources strongest?' },
   nav_home: { ar: 'الرئيسية', en: 'Home' },
   nav_map: { ar: 'الخريطة', en: 'Map' },
+  nav_figures: { ar: 'كل رقم ومصدره', en: 'Every figure' },
   nav_method: { ar: 'المنهجية والمصادر', en: 'Method and sources' },
   search_ph: { ar: 'ابحث عن دولة بالعربية أو الإنجليزية', en: 'Search a country in English or Arabic' },
   no_results: { ar: 'لا توجد نتيجة بهذا الاسم', en: 'No country matches that name' },
