@@ -4,6 +4,7 @@ import { useI18n } from '../i18n'
 import { formatDate, formatNumber, useCarbon, useCountries, useCountrySite, useRegions, useScreeningStatus, useScores, type Region } from '../lib/data'
 import { PlantPlanner } from '../components/PlantPlanner'
 import { SiteFinder } from '../components/SiteFinder'
+import { HydroSection } from '../components/HydroSection'
 import { CountrySearch } from '../components/CountrySearch'
 import { Skeleton } from '../components/Skeleton'
 import { SourceChip } from '../components/Provenance'
@@ -203,6 +204,8 @@ export function CountryPage() {
       </div>
 
       <SiteFinder iso3={iso} gridIntensity={car?.intensity ?? null} fossilSharePct={fossil} defaultRank={defaultRank} />
+
+      <HydroSection iso3={iso} />
 
       <section className="mt-8 grid gap-4 md:grid-cols-2">
         <div className="card">
