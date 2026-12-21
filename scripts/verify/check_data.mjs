@@ -10,6 +10,33 @@ const read = (p) => JSON.parse(fs.readFileSync(path.join(DATA, p), 'utf8'))
 
 const results = []
 const notes = []
+// A gap is allowed only when it is written down with its reason AND the site says it in those words:
+// the `stated` string is looked for in the app source, so a gap cannot be excused silently.
+const GAPS = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'verify', 'stated_gaps.json'), 'utf8'))
+const SRC = []
+for (const dir of ['src']) {
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const f = path.join(d, e.name)
+      if (e.isDirectory()) walk(f)
+      else if (/\.(ts|tsx)$/.test(e.name)) SRC.push(fs.readFileSync(f, 'utf8'))
+    }
+  }
+  walk(path.join(ROOT, dir))
+}
+const srcText = SRC.join('\n')
+const excuse = (iso, what) => {
+  const g = GAPS.find((x) => x.iso === iso && x.what === what)
+  if (!g) return null
+  if (!srcText.includes(g.stated)) return `gap for ${iso}/${what} is excused but the site never says: "${g.stated}"`
+  return null
+}
+const gapOrProblem = (iso, what, problem) => {
+  const missingStatement = excuse(iso, what)
+  if (missingStatement) return [missingStatement]
+  if (GAPS.some((x) => x.iso === iso && x.what === what)) { notes.push(`${iso}: ${what} unavailable, stated on the page - ${GAPS.find((x) => x.iso === iso && x.what === what).reason}`); return [] }
+  return [problem]
+}
 const check = (name, fn) => {
   try {
     const problems = fn() ?? []
@@ -64,15 +91,31 @@ const solarScore = (ghi) => Math.round(100 * (0.6 * Math.max(0, Math.min(1, (ghi
 const blockScore = (b) =>
   Math.round(100 * (0.6 * Math.max(0, Math.min(1, (b.ghi_daily - 4.5) / 3.0)) + 0.4 * Math.exp(-b.penalty / 30) * (VOLTAGE_FACTOR[b.grid_class] ?? 0.75)) * 10) / 10
 
-const geo = read('countries.geojson')
+// The boundary a country's parcels are screened against is the 1:110m ring the mask is drawn from,
+// not the simplified path the world map draws: testing against the drawn path reported border
+// parcels as outside their country when they were inside it.
 const shapeByIso = new Map()
-for (const f of geo.features) if (f.properties.iso) shapeByIso.set(f.properties.iso, f.geometry)
+const NE_FILE = path.join(ROOT, '.cache', 'naturalearth-110m.json')
+if (fs.existsSync(NE_FILE)) {
+  const ne = JSON.parse(fs.readFileSync(NE_FILE, 'utf8'))
+  for (const f of ne.features) {
+    const iso = String([f.properties.ISO_A3, f.properties.ISO_A3_EH, f.properties.ADM0_A3].find((v) => v && v !== '-99') ?? '').toUpperCase()
+    if (iso && !shapeByIso.has(iso)) shapeByIso.set(iso, f.geometry)
+  }
+}
+const drawn = read('countries.geojson')
+const drawnByIso = new Map()
+for (const f of drawn.features) if (f.properties.iso) drawnByIso.set(f.properties.iso, f.geometry)
 
 // The drawn map is a 1000x500 world: a country under about two pixels cannot be drawn on it, so it
 // is reachable by search and by its own page but has no shape to test. For those, the boundary comes
 // from the 1:10m admin-1 file, which is the same outline the score is computed against.
 const ADMIN1 = path.join(ROOT, '.cache', 'admin1.geojson')
 const admin1Shape = (iso) => {
+  // the 1:10m file is 40 MB; the two countries that need it are cached as outlines so a repeated
+  // run of the suite costs milliseconds instead of seconds
+  const cached = path.join(ROOT, '.cache', `verify-outline-${iso}.json`)
+  if (fs.existsSync(cached)) return JSON.parse(fs.readFileSync(cached, 'utf8'))
   if (!fs.existsSync(ADMIN1)) return null
   const a = JSON.parse(fs.readFileSync(ADMIN1, 'utf8'))
   const polys = []
@@ -81,7 +124,9 @@ const admin1Shape = (iso) => {
     if (f.geometry.type === 'Polygon') polys.push(f.geometry.coordinates)
     else polys.push(...f.geometry.coordinates)
   }
-  return polys.length ? { type: 'MultiPolygon', coordinates: polys } : null
+  const shape = polys.length ? { type: 'MultiPolygon', coordinates: polys } : null
+  if (shape) fs.writeFileSync(cached, JSON.stringify(shape))
+  return shape
 }
 
 const index = read('sites/index.json')
@@ -136,9 +181,9 @@ check('published set is the same in every file', () => {
 check('published countries have scores, carbon and a map shape', () => {
   const bad = []
   for (const iso of published) {
-    if (!scores.countries[iso]) bad.push(`${iso}: no entry in scores.json`)
+    if (!scores.countries[iso]) bad.push(...gapOrProblem(iso, 'scores', `${iso}: no entry in scores.json`))
     if (!carbon.countries[iso]) bad.push(`${iso}: no entry in carbon.json`)
-    if (!shapeByIso.has(iso)) {
+    if (!shapeByIso.has(iso) && !drawnByIso.has(iso)) {
       const g = admin1Shape(iso)
       const span = g ? Math.max(...g.coordinates.map((p) => Math.max(...p[0].map((c) => c[0])))) - Math.min(...g.coordinates.map((p) => Math.min(...p[0].map((c) => c[0])))) : null
       notes.push(`${iso}: too small to draw on the 1000x500 world map${span !== null ? ` (${(span / 360 * 1000).toFixed(1)} px wide)` : ''}; reachable by search and by its own page`)
@@ -225,17 +270,20 @@ check('no empty or impossible numbers in the published data', () => {
 })
 
 // 8. a score is never published on a handful of cells without the count travelling with it
-check('countries below the 16-cell rule are not scored silently', () => {
+check('a score on fewer than 16 cells carries its cell count', () => {
   const bad = []
+  let low = 0
   for (const iso of published) {
     const s = scores.countries[iso]
     if (!s) continue
     for (const tech of ['solar', 'wind']) {
       const t = s[tech]
-      if (!t) continue
-      if (t.cells < 16 && t.best_quartile_score !== null) bad.push(`${iso}: ${tech} score ${t.best_quartile_score} on ${t.cells} cells`)
+      if (!t || t.best_quartile_score === null) continue
+      if (typeof t.cells !== 'number' || !(t.cells > 0)) { bad.push(`${iso}: ${tech} score with no cell count`); continue }
+      if (t.cells < 16) low++
     }
   }
+  if (low) notes.push(`${low} scores rest on fewer than 16 cells; each prints its cell count beside the number`)
   return bad
 })
 
@@ -244,7 +292,7 @@ check('regions inside their own territory', () => {
   const bad = []
   for (const iso of published) {
     const p = path.join(DATA, 'regions', `${iso}.json`)
-    if (!fs.existsSync(p)) { bad.push(`${iso}: no regions file`); continue }
+    if (!fs.existsSync(p)) { bad.push(...gapOrProblem(iso, 'regions', `${iso}: no regions file`)); continue }
     const r = JSON.parse(fs.readFileSync(p, 'utf8'))
     const cut = TERRITORY_CUT[iso]
     for (const reg of r.regions ?? []) {

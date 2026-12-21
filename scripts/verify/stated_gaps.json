@@ -1,0 +1,26 @@
+[
+  {
+    "iso": "BHR",
+    "what": "scores",
+    "reason": "NASA POWER's one-degree grid has no cell centre over Bahrain's land, so there is no country cell to average",
+    "stated": "no cell centre inside this country"
+  },
+  {
+    "iso": "BHR",
+    "what": "regions",
+    "reason": "the 1:10m admin-1 source carries no Bahraini governorates under its country code",
+    "stated": "no first-level divisions for this country in the boundary source"
+  },
+  {
+    "iso": "CPV",
+    "what": "regions",
+    "reason": "the 1:10m admin-1 source carries no Cabo Verdean subdivisions under its country code",
+    "stated": "no first-level divisions for this country in the boundary source"
+  },
+  {
+    "iso": "PSE",
+    "what": "regions",
+    "reason": "Natural Earth's admin-1 file files Palestinian areas under Israel and carries no Palestinian governorates",
+    "stated": "no first-level divisions for this country in the boundary source"
+  }
+]

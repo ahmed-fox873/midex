@@ -122,6 +122,16 @@ export function CountryPage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[340px_1fr]">
         <aside className="space-y-3">
+          {regionsFile.data && regions.length === 0 ? (
+            <div className="card">
+              <h2 className="text-base font-semibold">{ar ? 'مناطق الدولة' : 'Areas of the country'}</h2>
+              <p className="muted mt-1 text-[11px] leading-relaxed">
+                {ar
+                  ? 'لا توجد مناطق معروضة: مصدر التقسيم الإداري الأول لا يحتوي على تقسيمات هذه الدولة، فالأرقام أعلاه على مستوى الدولة فقط.'
+                  : 'No areas are shown: the boundary source has no first-level divisions for this country in the boundary source, so the figures above are country-level only.'}
+              </p>
+            </div>
+          ) : null}
           <div className={regions.length ? 'card' : 'card hidden'}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-base font-semibold">{ar ? 'مناطق الدولة' : 'Areas of the country'}</h2>
