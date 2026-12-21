@@ -59,45 +59,36 @@ export function HydroSection({ iso3 }: { iso3: string }) {
           </ul>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-xs">
-            <thead>
-              <tr className="text-white/50">
-                <th className="px-2 py-2 text-start font-medium">{ar ? 'التصريف م³/ث' : 'flow m³/s'}</th>
-                <th className="px-2 py-2 text-start font-medium">{ar ? 'طول المقطع كم' : 'reach km'}</th>
-                <th className="px-2 py-2 text-start font-medium">{ar ? 'الانحدار م' : 'fall m'}</th>
-                <th className="px-2 py-2 text-start font-medium">{ar ? 'القدرة م.و' : 'power MW'}</th>
-                <th className="px-2 py-2 text-start font-medium">{ar ? 'قائم بالفعل' : 'already built'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {top.map((r) => (
-                <tr key={r.id} className="border-t border-white/8">
-                  <td className="num px-2 py-1.5">{formatNumber(r.cms, 0, lang)}</td>
-                  <td className="num px-2 py-1.5">{formatNumber(r.km, 1, lang)}</td>
-                  <td className="num px-2 py-1.5">{formatNumber(r.head_m, 0, lang)}</td>
-                  <td className="num px-2 py-1.5 text-sky-300">{formatNumber(r.mw, 0, lang)}</td>
-                  <td className="px-2 py-1.5">
-                    {r.flag === 'structure' ? (
-                      <span className="rounded bg-amber-300/15 px-1.5 py-0.5 text-[10px] text-amber-200">
-                        {ar ? (r.structure_ar ?? r.structure) : r.structure}
-                      </span>
-                    ) : r.flag === 'fall' ? (
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">
-                        {ar ? 'انحدار كبير: تحقّق من سد قائم' : 'large fall: check for an existing dam'}
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-4">
+          <div className="grid grid-cols-4 gap-2 border-b border-white/10 pb-1 text-[10px] text-white/45">
+            <span>{ar ? 'التصريف م³/ث' : 'flow m³/s'}</span>
+            <span>{ar ? 'الطول كم' : 'reach km'}</span>
+            <span>{ar ? 'الانحدار م' : 'fall m'}</span>
+            <span>{ar ? 'القدرة م.و' : 'power MW'}</span>
+          </div>
+          <ul className="mt-1 space-y-1">
+            {top.map((r) => (
+              <li key={r.id} className="rounded-lg border border-white/8 px-2 py-1.5">
+                <div className="grid grid-cols-4 gap-2 text-xs">
+                  <span className="num">{formatNumber(r.cms, 0, lang)}</span>
+                  <span className="num">{formatNumber(r.km, 1, lang)}</span>
+                  <span className="num">{formatNumber(r.head_m, 0, lang)}</span>
+                  <span className="num text-sky-300">{formatNumber(r.mw, 0, lang)}</span>
+                </div>
+                {r.flag === 'structure' ? (
+                  <p className="mt-1 text-[10px] leading-relaxed text-amber-200">
+                    {ar ? `قائم بالفعل: ${r.structure_ar ?? r.structure}` : `already built: ${r.structure}`}
+                    {typeof r.structure_km === 'number' ? ` · ${formatNumber(r.structure_km, 1, lang)} ${ar ? 'كم' : 'km'}` : ''}
+                  </p>
+                ) : r.flag === 'fall' ? (
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/60">
+                    {ar ? 'انحدار كبير: تحقّق من سد أو هدار قائم قبل اعتباره موقعًا جديدًا' : 'large fall: check for an existing dam or barrage before reading this as a new site'}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="muted mt-2 text-[11px] text-white/40">
-          {ar
-            ? `مجموع القدرة على كل المقاطع ${formatNumber(totalMw, 0, lang)} م.و، وهو مجموع فيزيائي لا إمكانات قابلة للبناء: المقاطع متتالية على النهر نفسه، فلا تُجمع.`
-            : `The sum over every reach is ${formatNumber(totalMw, 0, lang)} MW, and it is a physical total, not buildable potential: the reaches sit one after another on the same river, so they cannot be added up.`}
-        </p>
         <p className="muted mt-2 text-[11px] leading-relaxed text-white/45">
           {ar
             ? `الصفوف الموسومة باسم سد أو هدار هي منشآت قائمة، والرقم يصفها لا موقعًا جديدًا: ${formatNumber(data.meta.reaches, 0, lang)} مقطعًا، منها ${formatNumber((data.meta as { flagged_structures?: number }).flagged_structures ?? 0, 0, lang)} عند منشأة قائمة معروفة و${formatNumber((data.meta as { flagged_fall?: number }).flagged_fall ?? 0, 0, lang)} بانحدار كبير يستحق التحقق. قائمة المنشآت من مصادر عامة، لا من قاعدة السدود العالمية، لأن ترخيصها لم يُقرأ بعد.`
