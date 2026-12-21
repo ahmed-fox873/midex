@@ -1,20 +1,9 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../lib/data'
-import { defaultWacc } from '../lib/cost'
 import { plantOutcome } from '../lib/plant'
+import { FOSSIL_BENCHMARK, displacedValue } from '../lib/value'
 import { SourceChip } from './Provenance'
-
-/** Lifecycle emissions of the plant itself, IPCC AR5 Annex III medians in gCO2eq/kWh.
- *  Subtracting this is what makes "avoided" honest rather than flattering. */
-const LIFECYCLE_SOLAR = 48
-
-/** Displacing fossil generation: the plant's output is electricity, the fuel it replaces was burned
- *  at an average fossil efficiency of 40%, and one tonne of oil equivalent is 11.63 MWh of heat.
- *  Both constants are conventions, not measurements, and are printed with the result. */
-const FOSSIL_EFFICIENCY = 0.4
-const TOE_PER_GWH_THERMAL = 86
-const BARRELS_PER_TOE = 7.33
 
 const SIZES = [10, 50, 100, 200]
 
@@ -25,6 +14,7 @@ export type PlannerPlace = {
   insolationKwhM2Year: number | null
   gridIntensity: number | null
   carbonYear: number | null
+  fossilSharePct: number | null
   cells: number
   point?: { lat: number; lon: number } | null
   note?: string | null
@@ -33,10 +23,10 @@ export type PlannerPlace = {
 export function PlantPlanner({ place }: { place: PlannerPlace }) {
   const { t, lang } = useI18n()
   const [capacityMw, setCapacityMw] = useState(50)
+  const [benchmark, setBenchmark] = useState<number>(FOSSIL_BENCHMARK.usdPerMwh)
   const ar = lang === 'ar'
 
   const cf = place.solarCf
-  const isOecd = defaultWacc(place.iso3) === 0.05
 
   if (cf === null || !(cf > 0)) {
     return (
@@ -44,8 +34,8 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
         <h2 className="text-lg font-semibold">{ar ? 'محطة شمسية هنا' : 'A solar plant here'}</h2>
         <p className="muted mt-2 text-sm">
           {ar
-            ? 'غير متاح: لا توجد خلايا أرضية كافية لحساب مورد شمسي لهذا المكان.'
-            : 'Unavailable: there is not enough land grid here to compute a solar resource for this place.'}
+            ? 'لا يوجد رقم على مستوى الدولة هنا: مساحة الدولة تغطي أقل من ١٦ خلية من خلايا NASA POWER، والقاعدة أننا لا ننشر درجة على عدد أقل من ذلك. قائمة الأراضي في الأسفل تعرض إشعاع كل قطعة على حدة.'
+            : 'No country-level figure here: the country covers fewer than 16 NASA POWER cells, and the rule is that no score is published on fewer than that. The candidate-land list below still shows each parcel\u2019s own irradiance.'}
         </p>
       </div>
     )
@@ -60,6 +50,16 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
   })
   if (!outcome) return null
   const { inputs, lcoeUsdPerMwh, annualGwh, lifetimeGwh, capexUsdM, totalCostUsdM, toeYear, barrelsYear, avoidedTYear, avoidedLifetime } = outcome
+
+  const displaced = displacedValue({
+    annualGwh,
+    capexUsdM,
+    capacityMw,
+    opexUsdPerKwYear: inputs.opexUsdPerKwYear,
+    fossilSharePct: place.fossilSharePct,
+    benchmarkUsdPerMwh: benchmark,
+    lifetimeYears: inputs.lifetimeYears,
+  })
 
   const card = 'card'
   const big = 'num text-2xl sm:text-3xl font-bold'
@@ -150,6 +150,83 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
           </div>
         </div>
 
+        <div className="mt-3 rounded-xl border border-leaf-400/25 bg-leaf-400/5 p-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-leaf-200">{ar ? 'قيمة الكهرباء المُزاحة' : 'Value of the electricity displaced'}</h3>
+              <p className="muted mt-0.5 text-[11px]">
+                {ar
+                  ? `ما تحلّ محله هذه المحطة من توليد أحفوري في شبكة ${place.name}، بسعر مرجعي لكل ميجاوات ساعة.`
+                  : `The fossil generation this plant replaces on ${place.name}'s grid, at a benchmark price per MWh.`}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <label className="text-[11px] text-white/45" htmlFor="benchmark">{ar ? 'سعر مرجعي $/MWh' : 'benchmark $/MWh'}</label>
+              <input
+                id="benchmark"
+                type="number"
+                min={20}
+                max={200}
+                value={benchmark}
+                onChange={(e) => {
+                  const v = Number(e.target.value)
+                  if (Number.isFinite(v) && v > 0) setBenchmark(Math.min(200, Math.round(v)))
+                }}
+                className="w-20 rounded-lg border border-white/12 bg-white/5 px-2 py-1 text-xs num"
+              />
+            </div>
+          </div>
+
+          {displaced === null ? (
+            <p className="muted mt-2 text-sm">
+              {place.fossilSharePct === null
+                ? (ar ? 'غير متاح: Ember لا تنشر مزيج توليد لهذه الدولة، فلا نعرف كم من كهربائها أحفوري.' : 'Unavailable: Ember publishes no generation mix for this country, so the fossil share is unknown.')
+                : t('unavailable')}
+            </p>
+          ) : (
+            <>
+              <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <div className="text-[11px] text-white/50">{ar ? 'في السنة' : 'a year'}</div>
+                  <div className="num text-xl font-bold text-leaf-300 sm:text-2xl">
+                    {formatNumber(displaced.netAnnualUsd / 1e6, 2, lang)}<span className="text-sm font-normal text-white/55"> M$</span>
+                  </div>
+                  <div className="muted text-[11px] text-white/40">
+                    {ar ? 'قبل التشغيل والصيانة' : 'before O&M'}: {formatNumber(displaced.grossAnnualUsd / 1e6, 2, lang)} M$
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-white/50">{ar ? 'استرداد التكلفة' : 'simple payback'}</div>
+                  <div className="num text-xl font-bold sm:text-2xl">
+                    {displaced.paybackYears === null ? t('unavailable') : formatNumber(displaced.paybackYears, 1, lang)}
+                    {displaced.paybackYears === null ? null : <span className="text-sm font-normal text-white/55"> {ar ? 'سنة' : 'yr'}</span>}
+                  </div>
+                  <div className="muted text-[11px] text-white/40">{ar ? 'بلا خصم ولا تمويل' : 'undiscounted, no financing'}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-white/50">{ar ? 'صافي ٢٥ سنة' : 'net over 25 years'}</div>
+                  <div className={`num text-xl font-bold sm:text-2xl ${displaced.lifetimeNetUsd >= 0 ? 'text-leaf-300' : 'text-amber-300'}`}>
+                    {formatNumber(displaced.lifetimeNetUsd / 1e6, 1, lang)}<span className="text-sm font-normal text-white/55"> M$</span>
+                  </div>
+                  <div className="muted text-[11px] text-white/40">
+                    {ar ? 'بعد خصم التكلفة' : 'after the build cost'}
+                  </div>
+                </div>
+              </div>
+              <p className="num mt-2 text-[11px] text-white/45">
+                <bdi dir="ltr">
+                  {formatNumber(annualGwh, 1, 'en')} GWh × {formatNumber(displaced.fossilSharePct, 0, 'en')}% × {formatNumber(benchmark, 0, 'en')} $/MWh
+                </bdi>
+              </p>
+              <p className="muted mt-1.5 text-[11px] leading-relaxed text-white/40">
+                {ar
+                  ? `ليست تعريفة ولا سعر اتفاقية شراء ولا ضمان إيراد: هي قيمة الكهرباء الأحفورية التي تُزاح، بسعر مرجعي من IRENA (${FOSSIL_BENCHMARK.lowUsdPerMwh}–${FOSSIL_BENCHMARK.highUsdPerMwh} $/MWh لبناء جديد يعمل بالغاز، ونستخدم المنتصف ${FOSSIL_BENCHMARK.usdPerMwh}). حصة الوقود الأحفوري من Ember ${place.carbonYear ?? ''}. ويمكنك تغيير السعر المرجعي.`
+                  : `This is not a tariff, not a PPA price and not a revenue guarantee: it is the value of the fossil electricity displaced, at an IRENA benchmark (new gas-fired generation ${FOSSIL_BENCHMARK.lowUsdPerMwh}-${FOSSIL_BENCHMARK.highUsdPerMwh} $/MWh, midpoint ${FOSSIL_BENCHMARK.usdPerMwh} used here). Fossil share from Ember ${place.carbonYear ?? ''}. Change the benchmark and it recomputes.`}
+              </p>
+            </>
+          )}
+        </div>
+
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           <SourceChip source="NASA POWER" period="2001–2025" kind="reanalysis" href="https://power.larc.nasa.gov/" />
           <SourceChip source="IRENA 2025" period="2025 USD" kind="computed" href="https://www.irena.org/Publications/2026/Jul/Renewable-Power-Generation-Costs-in-2025" />
@@ -172,6 +249,11 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
           {ar
             ? 'الأرقام محسوبة لا منقولة: التكلفة من معادلة LCOE بمدخلات IRENA، والطاقة من الإشعاع ومن معامل سعة أفضل ٢٥٪ من الأرض. الوقود المُستبدَل يفترض كفاءة ٤٠٪ لمحطة حرارية و١١.٦٣ ميجاوات ساعة حرارية لكل طن مكافئ نفط. الانبعاثات المتجنَّبة تخصم بصمة المحطة نفسها (٤٨ g/kWh). هذه ليست دراسة جدوى لموقع بعينه.'
             : 'These are computed, not quoted: cost from the LCOE formula with IRENA inputs, energy from the insolation and the capacity factor of the best 25% of the land. Fuel displaced assumes a 40% efficient fossil plant and 11.63 MWh thermal per tonne of oil equivalent. Avoided emissions subtract the plant\u2019s own lifecycle footprint (48 g/kWh). This is not a feasibility study for one exact site.'}
+        </p>
+        <p className="muted mt-1 text-[11px] leading-relaxed text-amber-200/60">
+          {ar
+            ? `تكلفة الإنشاء ${formatNumber(inputs.capexUsdPerKw, 0, lang)} $/kW هي متوسط عالمي مرجّح من IRENA، لا رقم هذه الدولة: التكلفة الفعلية في معظم أفريقيا أعلى منه، فاعتبرها حدًّا أدنى.`
+            : `The installed cost of ${formatNumber(inputs.capexUsdPerKw, 0, lang)} $/kW is IRENA's global weighted average, not this country's figure: real installed cost in most of Africa runs above it, so treat this as a floor.`}
         </p>
       </div>
     </div>
