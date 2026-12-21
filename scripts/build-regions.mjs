@@ -177,6 +177,9 @@ for (const [iso, features] of byCountry) {
     regions.push({
       id: f.properties.adm1_code ?? f.properties.name,
       name: f.properties.name,
+      // the admin-1 source carries an Arabic name for most divisions; the Arabic page uses it, and
+      // falls back to the published name rather than to an invented transliteration
+      name_ar: f.properties.name_ar ?? null,
       name_local: f.properties.name_local ?? null,
       type: f.properties.type_en ?? null,
       area_sqkm: f.properties.area_sqkm ? Math.round(f.properties.area_sqkm) : null,

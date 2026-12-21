@@ -114,6 +114,7 @@ export function formatDate(iso: string, lang: 'ar' | 'en'): string {
 export type Region = {
   id: string
   name: string
+  name_ar?: string | null
   name_local: string | null
   type: string | null
   area_sqkm: number | null

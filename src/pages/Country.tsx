@@ -40,7 +40,9 @@ export function CountryPage() {
   const regions = regionsFile.data?.regions ?? []
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    const list = needle ? regions.filter((r) => r.name.toLowerCase().includes(needle)) : regions
+    const list = needle
+      ? regions.filter((r) => `${r.name} ${r.name_ar ?? ''}`.toLowerCase().includes(needle))
+      : regions
     return [...list].sort((a, b) => (b.solar_score ?? -1) - (a.solar_score ?? -1))
   }, [regions, q])
 
@@ -175,7 +177,7 @@ export function CountryPage() {
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs ${picked?.id === r.id ? 'bg-white/10' : 'hover:bg-white/5'}`}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate">{r.name}</span>
+                        <span className="truncate">{ar ? (r.name_ar ?? r.name) : r.name}</span>
                         {r.basis === 'nearest' ? <span className="text-[10px] text-amber-200/60">*</span> : null}
                       </span>
                       <span className="num shrink-0 text-white/50">
