@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T09:43:56Z",
+ "generated_at": "2026-12-21T10:01:37Z",
  "published": [
   {
    "iso3": "ARE",
@@ -216,6 +216,14 @@
    "blocks": 6840,
    "tiles": 160,
    "tiles_needed": 160
+  },
+  {
+   "iso3": "ZMB",
+   "physical_share": 72.3,
+   "share": 59.1,
+   "blocks": 23277,
+   "tiles": 255,
+   "tiles_needed": 255
   },
   {
    "iso3": "ZWE",
