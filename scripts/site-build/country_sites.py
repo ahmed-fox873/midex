@@ -545,6 +545,10 @@ def build(iso3, deadline):
             c_km, _ = nearest(city_b, lon, lat, max_ring=20)
             if g_km is None or r_km is None or not ghi:
                 continue
+            # the headline rule: land that passes the physical screen and is within reach of a mapped
+            # line. A parcel further than the reach is not a candidate site, however good its resource.
+            if g_km > MAX_RING * 0.1 * 111:
+                continue
             penalty = round(g_km + r_km + 0.1 * (c_km or 0), 1)
             resource = max(0.0, min(1.0, (ghi - 4.5) / 3.0))
             score = round(100 * (0.6 * resource + 0.4 * math.exp(-penalty / 30) * VOLTAGE_FACTOR.get(klass, 0.75)), 1)

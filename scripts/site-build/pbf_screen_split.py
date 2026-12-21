@@ -120,7 +120,12 @@ def merge(iso):
     if os.path.exists(place_file):
         for obj in osmium.FileProcessor(place_file, osmium.osm.NODE):
             w.add_node(obj)
-    for f in sorted(glob.glob(os.path.join(p['dir'], 'part-*-nodes.osm.pbf'))):
+    # every reduced node file counts, not only the part-* ones: a country reduced in a single chunk
+    # writes <name>-nodes.osm.pbf, and merging without it produced a file whose ways had no geometry
+    node_files = sorted(glob.glob(os.path.join(p['dir'], '*-nodes.osm.pbf')))
+    if not node_files:
+        raise SystemExit(f'no reduced node files in {p["dir"]}: refusing to write a geometry-free extract')
+    for f in node_files:
         for obj in osmium.FileProcessor(f, osmium.osm.NODE):
             w.add_node(obj)
     for obj in osmium.FileProcessor(p['ways'], osmium.osm.WAY):
