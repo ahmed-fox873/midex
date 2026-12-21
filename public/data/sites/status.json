@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T10:14:12Z",
+ "generated_at": "2026-12-21T10:24:47Z",
  "published": [
   {
    "iso3": "ARE",
@@ -64,6 +64,22 @@
    "blocks": 3501,
    "tiles": 70,
    "tiles_needed": 70
+  },
+  {
+   "iso3": "GMB",
+   "physical_share": 33.0,
+   "share": 33.0,
+   "blocks": 967,
+   "tiles": 10,
+   "tiles_needed": 10
+  },
+  {
+   "iso3": "GNB",
+   "physical_share": 17.4,
+   "share": 12.9,
+   "blocks": 242,
+   "tiles": 20,
+   "tiles_needed": 20
   },
   {
    "iso3": "IRQ",
