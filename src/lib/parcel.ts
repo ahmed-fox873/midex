@@ -93,7 +93,7 @@ function screenLabel(key: string, ar: boolean): string {
   if (k.includes('slope')) return ar ? 'المنحدرات فوق ٥٪' : 'slopes over 5%'
   if (k.includes('water')) return ar ? 'الماء' : 'water'
   if (k.includes('urban')) return ar ? 'العمران' : 'built-up land'
-  if (k.includes('farm')) return ar ? 'الزراعة' : 'farmland'
+  if (k.includes('farm')) return ar ? 'الزراعة (المحاصيل)' : 'farmland (cropland)'
   if (k.includes('protected')) return ar ? 'المحميات' : 'protected areas'
   if (k.includes('land')) return ar ? 'ما ليس أرضًا' : 'anything that is not land'
   return key

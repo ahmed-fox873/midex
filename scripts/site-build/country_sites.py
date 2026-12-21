@@ -535,7 +535,7 @@ def build(iso3, deadline):
             'country': iso3, 'grid_km': round(step * 111.32, 1),
             'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
             'screen_rule': 'v2',
-            'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland (cropland only; meadow and grass count as available rangeland)', 'osm other', 'osm protected (incomplete)'],
+            'constraints': ['land', 'slope<=5%', 'osm water', 'osm urban', 'osm farmland (cropland); meadow and grass are not excluded by the cropland filter', 'osm other', 'osm protected (incomplete)'],
             'sources': {'land': 'Natural Earth 110m, public domain', 'slope': 'AWS Terrain Tiles (Mapzen terrarium), public',
                         'exclusions': 'OpenStreetMap via Geofabrik, ODbL', 'resource': 'NASA POWER climatology 2001-2025, 1 degree'},
             'terrain_zoom': z, 'tiles': tiles,

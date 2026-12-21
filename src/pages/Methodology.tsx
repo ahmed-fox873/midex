@@ -146,6 +146,16 @@ export function Methodology() {
       </section>
 
       <section className="mt-10">
+        <Panel title={lang === 'ar' ? 'فحص الأرض' : 'Land screening'}>
+          <p className="muted text-sm leading-relaxed">
+            {lang === 'ar'
+              ? 'الفحص يستبعد الزراعة في OpenStreetMap (المحاصيل)، والمروج والعشب لا يستبعدها فلتر المحاصيل. ويُستبعد كذلك الماء والعمران والمحميات والمنحدرات فوق ٥٪. ومرور القطعة يعني أنها ليست أرض محاصيل، ولا يعني أن الأرض غير مستغلة أو غير مطالب بها أو بلا قيود أو بلا اتفاق محلي مطلوب.'
+              : 'The screen excludes OpenStreetMap farmland (cropland); meadow and grass are not excluded by that cropland filter. Water, built-up land, protected areas and slopes over 5% are excluded as well. A parcel passing says only that it is not cropland: it does not say the land is unused, unclaimed, unrestricted, or free of a required local agreement.'}
+          </p>
+        </Panel>
+      </section>
+
+      <section className="mt-10">
         <Panel title={lang === 'ar' ? 'قرارات الحدود الإقليمية' : 'Territory decisions'}>
           <div className="muted space-y-2 text-sm leading-relaxed">
             <p>

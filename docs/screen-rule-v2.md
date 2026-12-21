@@ -1,9 +1,12 @@
-# Screening rule v2: meadow and grass count as available rangeland
+# Screening rule v2: the cropland filter no longer takes meadow and grass
 
 Decision (main, 20 Dec 2026): the farmland exclusion exists to keep solar off cropland that feeds
-people. OSM tags rangeland as `landuse=meadow` in pastoral countries, where the tag stops meaning
-what the rule assumed, so meadow and grass are no longer excluded. The rule stays global: every
-country is re-screened under it and the site is only republished when all of them are on v2.
+people. OSM documents `landuse=meadow` as land in active hay or grazing use, so passing our cropland
+filter says only that the land is not cropland - not that it is unused, unclaimed, unrestricted or
+free of a required local agreement. The statement we publish is therefore about the filter, not about
+the land: the screen excludes OSM farmland (cropland), and meadow and grass are not excluded by that
+cropland filter. The rule stays global: every country is re-screened under it and the site is only
+republished when all of them are on v2.
 
 The working tree is reverted after each run, so the live site stays entirely on v1 until the sweep
 finishes. Values below are the measured v2 output of each re-screen.
