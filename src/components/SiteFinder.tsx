@@ -5,6 +5,7 @@ import { plantOutcome, solarCf, type Tech } from '../lib/plant'
 import { capacityFactor } from '../lib/wind'
 import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
+import { Legend } from './Legend'
 import { CountryMap } from './CountryMap'
 
 type Block = { lon: number; lat: number; area_km2: number; ghi_daily: number | null; wind_ms?: number | null; grid_km: number | null; grid_kv: number | null; grid_class: string | null; road_km: number | null; city_km: number | null; penalty: number | null; score: number | null }
@@ -96,6 +97,14 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
     const cheaper = wind.lcoeUsdPerMwh < solar.lcoeUsdPerMwh ? { tech: 'wind' as Tech, cf: cfWind, out: wind } : { tech: 'solar' as Tech, cf: cfSolar, out: solar }
     return { solar, wind, cheaper, capacityMw }
   }
+  /** A distance the card prints. A line that crosses the parcel reads as a fraction under the display
+   *  precision, so it says "<0.1 km" instead of a 0.0 that looks like a placeholder. */
+  const kmLabel = (v: number | null) => v === null
+    ? t('unavailable')
+    : v < 0.05
+      ? (ar ? '<0.1 كم' : '<0.1 km')
+      : `${formatNumber(v, 1, lang)} ${ar ? 'كم' : 'km'}`
+
   /** The nearest city the layer file knows, so a parcel card can name a place and not only a point. */
   const placeOf = (b: Block): { name: string; km: number } | null => {
     let best: { name: string; km: number } | null = null
@@ -189,101 +198,73 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
           </div>
         ) : null}
 
-        {activeBlock ? (() => {
-          const b = activeBlock
-          const opts = optionsOf(b)
-          const pick = opts ? { tech: opts.cheaper.tech, cf: opts.cheaper.cf } : null
-          const out = opts ? opts.cheaper.out : null
-          return (
-            <div className="mt-4 rounded-xl border border-leaf-400/30 bg-leaf-400/5 p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold">
-                    {(() => {
-                      const place = placeOf(b)
-                      return place ? (ar ? `قرب ${place.name}` : `Near ${place.name}`) : (ar ? 'موقع مرشح' : 'Candidate site')
-                    })()}
-                  </h3>
-                  <span className="num text-[11px] text-white/55" dir="ltr">{b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
-                </div>
-                <button onClick={() => setActiveBlock(null)} className="btn-ghost text-[11px]">{ar ? 'إغلاق' : 'Close'}</button>
-              </div>
-              <div className="mt-2 space-y-1">
-                {parcelReason(b, {
-                  lang: lang,
-                  tech: opts ? opts.cheaper.tech : null,
-                  lcoeSolar: opts ? opts.solar.lcoeUsdPerMwh : null,
-                  lcoeWind: opts ? opts.wind.lcoeUsdPerMwh : null,
-                  screens: data.meta.constraints ?? [],
-                }).map((line, k) => (
-                  <p key={k} className="text-[11px] leading-relaxed text-white/75">{line}</p>
-                ))}
-              </div>
-              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-3">
-                <div><dt className="text-white/45">{ar ? 'الملاءمة' : 'score'}</dt><dd className="num font-semibold">{b.score ?? t('unavailable')}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'المساحة' : 'area'}</dt><dd className="num">{formatNumber(b.area_km2, 0, lang)} km²</dd></div>
-                <div><dt className="text-white/45">{ar ? 'الإشعاع' : 'irradiance'}</dt><dd className="num">{b.ghi_daily === null ? t('unavailable') : `${formatNumber(b.ghi_daily, 2, lang)} kWh/m²/d`}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'الريح ٥٠ م' : 'wind 50 m'}</dt><dd className="num">{typeof b.wind_ms === 'number' ? `${formatNumber(b.wind_ms, 2, lang)} m/s` : t('unavailable')}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'أقرب خط' : 'nearest line'}</dt><dd className="num">{b.grid_km === null ? t('unavailable') : `${formatNumber(b.grid_km, 1, lang)} km`}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? ' · الفولتية غير مسجّلة' : ' · voltage not recorded') : ''}</dd></div>
-                <div><dt className="text-white/45">{ar ? 'الطريق' : 'road'}</dt><dd className="num">{b.road_km ?? '—'} km</dd></div>
-                <div><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num">{b.city_km === null ? t('unavailable') : `${formatNumber(b.city_km, 1, lang)} km`}</dd></div>
-                {pick && out ? (
-                  <>
-                    <div><dt className="text-white/45">{ar ? 'أنسب تقنية' : 'best technology'}</dt><dd className="font-semibold">{pick.tech === 'solar' ? t('score_solar') : t('score_wind')}</dd></div>
-                    <div><dt className="text-white/45">{ar ? 'التكلفة' : 'cost'}</dt><dd className="num font-semibold">{formatNumber(out.capexUsdM, 1, lang)} M$</dd></div>
-                    <div><dt className="text-white/45">LCOE</dt><dd className="num">{formatNumber(out.lcoeUsdPerMwh, 1, lang)} $/MWh</dd></div>
-                    <div><dt className="text-white/45">{ar ? 'الطاقة' : 'energy'}</dt><dd className="num">{formatNumber(out.annualGwh, 0, lang)} GWh</dd></div>
-                    <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل' : 'fuel'}</dt><dd className="num">{formatNumber(out.barrelsYear / 1000, 1, lang)}k bbl</dd></div>
-                    <div><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة' : 'avoided CO₂'}</dt><dd className="num text-leaf-300">{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, lang)} t`}</dd></div>
-                  </>
-                ) : null}
-              </dl>
-              {!pick ? <p className="muted mt-2 text-[11px]">{t('unavailable')}</p> : null}
-            </div>
-          )
-        })() : null}
-
         <ol className="mt-4 grid gap-1.5 sm:grid-cols-2">
           {top.map((b, i) => {
             const capacity = Math.round(b.area_km2 * MW_PER_KM2)
             const pick = techOf(b)
             const out = outcomeOf(b)
+            const opts = optionsOf(b)
+            const open = activeBlock === b
+            const place = open ? placeOf(b) : null
             return (
               <li
                 key={i}
-                onClick={() => setActiveBlock(activeBlock === b ? null : b)}
-                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs ${activeBlock === b ? 'border-leaf-400/60 bg-leaf-400/5' : 'border-white/8 hover:border-white/20'}`}
+                onClick={() => setActiveBlock(open ? null : b)}
+                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs ${open ? 'border-leaf-400/60 bg-leaf-400/5' : 'border-white/8 hover:border-white/20'}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="num text-white/50">{i + 1} · {b.lat.toFixed(2)}, {b.lon.toFixed(2)}</span>
-                  <span className="num text-leaf-300">{formatNumber(b.area_km2, 0, lang)} km²</span>
+                  <span className="num text-leaf-300" dir="ltr">{formatNumber(b.area_km2, 0, lang)} km²</span>
                 </div>
-                <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
-                  <span>
-                    {ar ? 'أقرب خط' : 'line'}{' '}
-                    {b.grid_km === null ? t('unavailable') : `${formatNumber(b.grid_km, 1, lang)} km`}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? ' · الفولتية غير مسجّلة' : ' · voltage not recorded') : ''}
-                  </span>
-                  <span>{ar ? 'الطريق' : 'road'} {b.road_km ?? '—'} km</span>
-                  <span>{ar ? 'مدينة' : 'city'} {b.city_km ?? '—'} km</span>
-                  <span className="text-leaf-300">{ar ? 'درجة' : 'score'} {b.score ?? '—'}</span>
+                <div className="muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+                  <span dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : ''}</span>
+                  <span className="text-leaf-300">{ar ? 'الملاءمة' : 'score'} {b.score ?? '—'}</span>
+                  <span className="text-white/35">{open ? (ar ? 'إغلاق' : 'close') : (ar ? 'التفاصيل' : 'details')}</span>
                 </div>
-                {pick ? (
-                  <div className="muted mt-1 flex flex-wrap items-center gap-x-3 text-[11px]">
-                    <span className="text-white/70">{pick.tech === 'solar' ? t('score_solar') : t('score_wind')}</span>
-                  </div>
-                ) : null}
-                {out ? (
-                  <div className="muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
-                    <span>{capacity} MW · {formatNumber(out.capexUsdM, 0, lang)} M$</span>
-                    <span>{formatNumber(out.annualGwh, 0, lang)} GWh/yr</span>
-                    <span>{formatNumber(out.barrelsYear / 1000, 0, lang)}k bbl/yr</span>
-                    <span>{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, lang)} tCO₂/yr`}</span>
+                {open ? (
+                  <div className="mt-2 border-t border-white/10 pt-2">
+                    {place ? (
+                      <p className="text-[11px] font-semibold text-white/80">{ar ? `قرب ${place.name}` : `Near ${place.name}`}</p>
+                    ) : null}
+                    {opts ? (
+                      <div className="mt-1 space-y-1">
+                        {parcelReason(b, {
+                          lang: lang,
+                          tech: opts.cheaper.tech,
+                          lcoeSolar: opts.solar.lcoeUsdPerMwh,
+                          lcoeWind: opts.wind.lcoeUsdPerMwh,
+                          screens: data.meta.constraints ?? [],
+                        }).map((line, k) => (
+                          <p key={k} className="text-[11px] leading-relaxed text-white/70">{line}</p>
+                        ))}
+                      </div>
+                    ) : null}
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                      <div><dt className="text-white/45">{ar ? 'أقرب خط كهرباء' : 'nearest power line'}</dt><dd className="num" dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : b.grid_class === 'unknown' ? (ar ? ' · الفولتية غير مسجّلة' : ' · voltage not recorded') : ''}</dd></div>
+                      <div><dt className="text-white/45">{ar ? 'أقرب طريق' : 'nearest road'}</dt><dd className="num" dir="ltr">{b.road_km === null ? t('unavailable') : `${formatNumber(b.road_km, 1, lang)} km`}</dd></div>
+                      <div><dt className="text-white/45">{ar ? 'أقرب مدينة' : 'nearest city'}</dt><dd className="num" dir="ltr">{b.city_km === null ? t('unavailable') : `${formatNumber(b.city_km, 1, lang)} km`}</dd></div>
+                      <div><dt className="text-white/45">{ar ? 'الإشعاع اليومي' : 'daily irradiance'}</dt><dd className="num" dir="ltr">{b.ghi_daily === null ? t('unavailable') : `${formatNumber(b.ghi_daily, 2, lang)} kWh/m²/day`}</dd></div>
+                      <div><dt className="text-white/45">{ar ? 'سرعة الريح عند ٥٠ م' : 'wind speed at 50 m'}</dt><dd className="num" dir="ltr">{typeof b.wind_ms === 'number' ? `${formatNumber(b.wind_ms, 2, lang)} m/s` : t('unavailable')}</dd></div>
+                      {pick && out ? (
+                        <>
+                          <div><dt className="text-white/45">{ar ? 'التقنية الأنسب هنا' : 'cheaper technology here'}</dt><dd className="font-semibold">{pick.tech === 'solar' ? (ar ? 'شمسية' : 'solar') : (ar ? 'ريحية' : 'wind')}</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'قدرة المحطة' : 'plant capacity'}</dt><dd className="num" dir="ltr">{formatNumber(capacity, 0, lang)} MW</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'تكلفة الإنشاء' : 'build cost'}</dt><dd className="num" dir="ltr">{formatNumber(out.capexUsdM, 1, lang)} million USD</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'تكلفة الكهرباء على مدى العمر' : 'lifetime cost of power'}</dt><dd className="num" dir="ltr">{formatNumber(out.lcoeUsdPerMwh, 1, lang)} USD/MWh</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'الطاقة السنوية' : 'annual energy'}</dt><dd className="num" dir="ltr">{formatNumber(out.annualGwh, 0, lang)} GWh/yr</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل سنويًا' : 'fuel displaced a year'}</dt><dd className="num" dir="ltr">{formatNumber(out.barrelsYear / 1000, 0, lang)}k barrels/yr</dd></div>
+                          <div><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة سنويًا' : 'avoided emissions a year'}</dt><dd className="num text-leaf-300" dir="ltr">{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, lang)} t/yr`}</dd></div>
+                        </>
+                      ) : null}
+                    </dl>
                   </div>
                 ) : null}
               </li>
             )
           })}
         </ol>
+
+        <Legend />
 
         <div className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3">
           <h3 className="text-xs font-semibold text-amber-200/80">{ar ? 'ما لا تشمله هذه القائمة' : 'What this list does not include'}</h3>

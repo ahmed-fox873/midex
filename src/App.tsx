@@ -5,6 +5,7 @@ import { Footer, Header } from './components/Header'
 import { Home } from './pages/Home'
 import { CountryPage } from './pages/Country'
 const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })))
+const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })))
 // the participation page carries the Supabase client, so it is only fetched when someone opens it
 const Participate = lazy(() => import('./pages/Participate').then((m) => ({ default: m.Participate })))
 import { NotFound } from './pages/NotFound'
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/country/:iso3" element={<CountryPage />} />
           <Route path="/map" element={<Suspense fallback={<div className="shell py-16 text-sm text-white/40">…</div>}><MapPage /></Suspense>} />
+          <Route path="/methodology" element={<Suspense fallback={<div className="shell py-16 text-sm text-white/40">…</div>}><Methodology /></Suspense>} />
           <Route path="/participate" element={<Suspense fallback={<div className="shell py-16 text-sm text-white/40">…</div>}><Participate /></Suspense>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

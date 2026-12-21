@@ -5,6 +5,7 @@ import { asset, formatNumber, useSiteIndex } from '../lib/data'
 import { SourceChip } from '../components/Provenance'
 import { Skeleton } from '../components/Skeleton'
 import { WorldMap, type Mark } from '../components/WorldMap'
+import { Legend } from '../components/Legend'
 import { plantOutcome, solarCf, type Tech } from '../lib/plant'
 import { capacityFactor } from '../lib/wind'
 
@@ -143,6 +144,8 @@ export function MapPage() {
             ))}
             <span className="ms-1 text-[10px] text-white/40">{ar ? 'تظهر عند التقريب على دولة' : 'appear when you zoom into a country'}</span>
           </div>
+
+          <Legend />
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 text-xs">
