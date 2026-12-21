@@ -150,6 +150,25 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
           </div>
         </div>
 
+        {/* Every input the number above depends on, on the same panel: a site that hides its own
+            assumptions has no standing to criticise a report that hides its. Sourced values name
+            their source; our own choices say so in the same line. */}
+        <div className="mt-3 rounded-xl border border-white/8 bg-white/[0.02] p-3 text-[11px] leading-relaxed">
+          <span className="font-semibold text-white/70">{ar ? 'الافتراضات' : 'Assumptions'}</span>
+          <span className="text-white/40"> {ar ? '· كل ما يعتمد عليه رقم الدولار للميجاوات ساعة أعلاه' : '· every input the USD/MWh above depends on'}</span>
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-white/70">
+            <span>{ar ? 'تكلفة الإنشاء' : 'installed'} <b className="num" dir="ltr">{formatNumber(inputs.capexUsdPerKw, 0, lang)}</b> USD/kW <span className="text-white/35">IRENA 2025, Fig. S1</span></span>
+            <span>{ar ? 'تشغيل وصيانة' : 'O&M'} <b className="num" dir="ltr">{formatNumber(inputs.opexUsdPerKwYear, 1, lang)}</b> USD/kW/yr <span className="text-white/35">IRENA 2023, Annex I</span></span>
+            <span>{ar ? 'عمر المشروع' : 'life'} <b className="num" dir="ltr">{inputs.lifetimeYears}</b> {ar ? 'سنة' : 'years'} <span className="text-white/35">IRENA Table A1</span></span>
+            <span>{ar ? 'معدل خصم حقيقي' : 'real discount rate'} <b className="num" dir="ltr">{formatNumber(inputs.waccReal * 100, 1, lang)}%</b> <span className="text-white/35">IRENA Table A1{ar ? '' : ', regional default'}</span></span>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-white/55">
+            <span>{ar ? 'معامل السعة' : 'capacity factor'} <b className="num" dir="ltr">{formatNumber(inputs.capacityFactor * 100, 1, lang)}%</b> = {ar ? 'إشعاع NASA POWER' : 'NASA POWER irradiance'} <b className="num" dir="ltr">{place.insolationKwhM2Year === null ? '—' : formatNumber(place.insolationKwhM2Year, 0, lang)}</b> kWh/m²/yr × 0.80 {ar ? 'نسبة أداء' : 'performance ratio'} <span className="rounded bg-amber-400/10 px-1 text-amber-200/80">{ar ? 'اختيارنا' : 'our choice'}</span></span>
+            <span>{ar ? 'بدون تدهور أو دعم أو وقود' : 'no degradation, no subsidy, no fuel cost'} <span className="rounded bg-amber-400/10 px-1 text-amber-200/80">{ar ? 'اختيارنا' : 'our choice'}</span></span>
+            <span>{ar ? 'الوقود المُزاح عند كفاءة ٤٠٪' : 'displaced fuel at 40% efficiency'} <span className="rounded bg-amber-400/10 px-1 text-amber-200/80">{ar ? 'اختيارنا' : 'our choice'}</span></span>
+          </div>
+        </div>
+
         <div className="mt-3 rounded-xl border border-leaf-400/25 bg-leaf-400/5 p-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
