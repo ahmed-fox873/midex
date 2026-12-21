@@ -114,6 +114,12 @@ def merge(iso, half):
     if os.path.exists(out):
         os.remove(out)
     w = osmium.SimpleWriter(out)
+    # city and town points belong to neither half's way set; every half gets all of them so a cell near
+    # the cut still finds the nearest place, and a parcel card never reads a blank city
+    place_file = os.path.join(d(iso), 'places.osm.pbf')
+    if os.path.exists(place_file):
+        for obj in osmium.FileProcessor(place_file, osmium.osm.NODE):
+            w.add_node(obj)
     for f in [os.path.join(d(iso), f'nodes-{half}.osm.pbf')] + sorted(glob.glob(os.path.join(d(iso), f'part-*-{half}-nodes.osm.pbf'))):
         for obj in osmium.FileProcessor(f, osmium.osm.NODE):
             w.add_node(obj)
