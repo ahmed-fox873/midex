@@ -19,6 +19,8 @@ type Props<B extends BlockLike> = {
   onPick: (b: B | null) => void
   /** tells the page whether this country drew a river layer, so the legend only explains lines that exist */
   onHydro?: (v: boolean) => void
+  /** the current view, so the page can say how many parcels the reader is actually looking at */
+  onView?: (b: [number, number, number, number]) => void
 }
 
 // -1 stands for an untagged line, so the paint expression never has to compare against null
@@ -28,7 +30,7 @@ const VOLT = ['case', ['<', ['get', 'kv'], 0], '#7c8a85', ['>=', ['get', 'kv'], 
  * The country's candidate land as a real map: vector tiles of our own, no tile server, so a country
  * can be opened at street-level zoom without the rasterising failure that a whole-world SVG hit.
  */
-export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, active, layers, show, ar, onPick, onHydro }: Props<B>) {
+export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, active, layers, show, ar, onPick, onHydro, onView }: Props<B>) {
   const box = useRef<HTMLDivElement | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const popup = useRef<maplibregl.Popup | null>(null)
@@ -58,6 +60,13 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
 
     const pad: [number, number, number, number] = [bbox[0], bbox[1], bbox[2], bbox[3]]
     const fit = () => m.fitBounds([[pad[0], pad[1]], [pad[2], pad[3]]], { animate: false, padding: 16 })
+    const reportView = () => {
+      if (!onView) return
+      const b = m.getBounds()
+      onView([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])
+    }
+    m.on('moveend', reportView)
+    m.once('load', reportView)
 
     m.on('load', () => {
       fetch(asset('data/countries.geojson'), { cache: 'no-store' })

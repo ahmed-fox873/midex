@@ -73,6 +73,7 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
   const rankBy = rankChoice ?? defaultRank
   const [show, setShow] = useState({ grid: true, roads: false, cities: true })
   const [hasHydro, setHasHydro] = useState(false)
+  const [view, setView] = useState<[number, number, number, number] | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -122,6 +123,11 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
     if (typeof b.wind_ms !== 'number' || !Number.isFinite(b.wind_ms)) return null
     return Math.round(100 * (0.6 * windResource(b.wind_ms) + 0.4 * accessOf(b)) * 10) / 10
   }
+  // how many of the drawn parcels the reader is actually looking at, so a sparse view can be
+  // explained with a number instead of leaving them to guess that the layer failed
+  const viewCount = view && data
+    ? data.blocks.filter((b) => b.lon >= view[0] && b.lon <= view[2] && b.lat >= view[1] && b.lat <= view[3]).length
+    : null
   // one site per half-degree bin, so the list shows different parts of the country rather than
   // ten neighbouring blocks that share the same one-degree value
   const seen = new Set<string>()
@@ -259,8 +265,29 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
               ar={ar}
               onPick={(b: Block) => setActiveBlock(b)}
               onHydro={setHasHydro}
+              onView={setView}
             /></Suspense></MapBoundary></InView>
             <MapLegend scope="country" hydro={hasHydro} />
+            {data ? (
+              <p className="mt-2 px-3 text-[11px] leading-relaxed text-white/55">
+                {viewCount == null
+                  ? null
+                  : ar
+                    ? viewCount < 10
+                      ? `${formatNumber(viewCount, 0, lang)} قطعة مرشحة في هذا الجزء من الخريطة. تُطرح الأرض الزراعية والعمران والماء والمحميات والمنحدرات فوق ٥٪ قبل رسم أي نقطة، ولهذا يُظهر جزء زراعي نقاطًا قليلة: هي مستبعدة بحكم القاعدة لا ناقصة من الرسم.`
+                      : `${formatNumber(viewCount, 0, lang)} قطعة مرشحة في هذا الجزء من الخريطة.`
+                    : viewCount < 10
+                      ? `${formatNumber(viewCount, 0, lang)} candidate ${viewCount === 1 ? 'parcel' : 'parcels'} in this view. Farmland, built-up land, water, protected areas and slopes over 5% are removed before any dot is drawn, so a farming region shows few: they are excluded by the rule, not missing from the drawing.`
+                      : `${formatNumber(viewCount, 0, lang)} candidate parcels in this view.`}
+                {iso3 !== 'EGY' ? (
+                  <span className="mt-1 block text-white/40">
+                    {ar
+                      ? 'تحليل الأنهار متاح لمصر فقط حتى الآن؛ لا طبقة أنهار لهذه الدولة على هذه الخريطة.'
+                      : 'River analysis is available for Egypt only so far; this country has no river layer on this map.'}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`
