@@ -122,7 +122,7 @@ export function CountryPage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[340px_1fr]">
         <aside className="space-y-3">
-          {regionsFile.data && regions.length === 0 ? (
+          {!regionsFile.loading && regions.length === 0 ? (
             <div className="card">
               <h2 className="text-base font-semibold">{ar ? 'مناطق الدولة' : 'Areas of the country'}</h2>
               <p className="muted mt-1 text-[11px] leading-relaxed">
