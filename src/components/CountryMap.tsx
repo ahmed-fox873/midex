@@ -17,6 +17,8 @@ type Props<B extends BlockLike> = {
   show: { grid: boolean; roads: boolean; cities: boolean }
   ar: boolean
   onPick: (b: B | null) => void
+  /** tells the page whether this country drew a river layer, so the legend only explains lines that exist */
+  onHydro?: (v: boolean) => void
 }
 
 // -1 stands for an untagged line, so the paint expression never has to compare against null
@@ -26,7 +28,7 @@ const VOLT = ['case', ['<', ['get', 'kv'], 0], '#7c8a85', ['>=', ['get', 'kv'], 
  * The country's candidate land as a real map: vector tiles of our own, no tile server, so a country
  * can be opened at street-level zoom without the rasterising failure that a whole-world SVG hit.
  */
-export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, active, layers, show, ar, onPick }: Props<B>) {
+export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, active, layers, show, ar, onPick, onHydro }: Props<B>) {
   const box = useRef<HTMLDivElement | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const popup = useRef<maplibregl.Popup | null>(null)
@@ -127,7 +129,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         type: 'circle',
         source: 'subs',
         layout: { visibility: show.grid ? 'visible' : 'none' },
-        paint: { 'circle-color': VOLT, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2, 9, 4.4], 'circle-stroke-color': '#04140f', 'circle-stroke-width': 0.6 },
+        paint: { 'circle-color': '#04140f', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2, 9, 4.2], 'circle-stroke-color': VOLT, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 1.1, 9, 1.8] },
       })
       m.addSource('cities', {
         type: 'geojson',
@@ -156,7 +158,7 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         source: 'parcels',
         paint: {
           'circle-color': '#4ade80',
-          'circle-opacity': 0.85,
+          'circle-opacity': 0.5,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.4, 7, 4.4, 11, 6.5],
         },
       })
@@ -174,22 +176,36 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
           }))
           const src = { type: 'geojson' as const, data: { type: 'FeatureCollection' as const, features: feats } }
           map.current.addSource('hydro', src)
+          // a dark casing under the water line: without it the river and the teal 100-300 kV grid
+          // lines read as the same kind of mark, which is exactly what a reader complained about
+          map.current.addLayer({
+            id: 'hydro-case',
+            type: 'line',
+            source: 'hydro',
+            paint: { 'line-color': '#04140f', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3.6, 8, 6.4], 'line-opacity': 0.85 },
+          })
           map.current.addLayer({
             id: 'hydro',
             type: 'line',
             source: 'hydro',
             filter: ['==', ['get', 'flag'], ''],
-            paint: { 'line-color': '#38bdf8', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 8, 1.6], 'line-opacity': 0.7 },
+            paint: { 'line-color': '#3b82f6', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.8, 8, 3.4], 'line-opacity': 1 },
           })
           map.current.addLayer({
             id: 'hydro-flag',
             type: 'line',
             source: 'hydro',
             filter: ['!=', ['get', 'flag'], ''],
-            paint: { 'line-color': '#fbbf24', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.4, 8, 2.6], 'line-opacity': 0.9, 'line-dasharray': [2, 1] },
+            paint: { 'line-color': '#c084fc', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2.6, 8, 4.6], 'line-opacity': 1, 'line-dasharray': [2, 1] },
           })
+          // above the parcel dots: the river is the feature a reader looks for first, and it must
+          // not be swallowed by the land layer
+          map.current.moveLayer('hydro-case', 'listed')
+          map.current.moveLayer('hydro', 'listed')
+          map.current.moveLayer('hydro-flag', 'listed')
+          onHydro?.(true)
         })
-        .catch(() => { /* no hydro layer for this country: nothing is drawn, and nothing is claimed */ })
+        .catch(() => { onHydro?.(false) /* no hydro layer for this country: nothing is drawn, and nothing is claimed */ })
 
       m.addSource('listed', { type: 'geojson', data: { type: 'FeatureCollection', features: listed.map((b, i) => pt(b, i, true)) } })
       m.addLayer({

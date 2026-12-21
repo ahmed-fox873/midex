@@ -2,7 +2,7 @@ import { useI18n } from '../i18n'
 
 /** What the map itself is telling you: the colour ramp, the marks, the lines, the layers, and what is a
  *  point and what is an area. Reachable from the map in both languages. */
-export function MapLegend({ scope }: { scope: 'world' | 'country' }) {
+export function MapLegend({ scope, hydro }: { scope: 'world' | 'country'; hydro?: boolean }) {
   const { lang } = useI18n()
   const ar = lang === 'ar'
   const swatch = (c: string, label: string) => (
@@ -14,6 +14,12 @@ export function MapLegend({ scope }: { scope: 'world' | 'country' }) {
   const dot = (c: string, label: string) => (
     <span key={c + label} className="inline-flex items-center gap-1.5">
       <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c }} />
+      <span>{label}</span>
+    </span>
+  )
+  const ring = (label: string) => (
+    <span key={label} className="inline-flex items-center gap-1.5">
+      <span className="inline-block h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: '#2dd4bf' }} />
       <span>{label}</span>
     </span>
   )
@@ -58,8 +64,26 @@ export function MapLegend({ scope }: { scope: 'world' | 'country' }) {
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {dot('#f4f7f5', ar ? 'مدينة أو بلدة' : 'city or town')}
+              {ring(ar ? 'محطة تحويل' : 'substation')}
               {dot('#4ade80', ar ? 'قطعة أرض مرشحة' : 'candidate parcel')}
             </div>
+            {hydro ? (
+              <>
+                <p className="muted">
+                  {ar ? 'خطوط الأنهار (HydroRIVERS، ≥٥ م³/ث):' : 'River reaches (HydroRIVERS, ≥5 m³/s):'}
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-0.5 w-5" style={{ background: '#3b82f6' }} />
+                    <span>{ar ? 'مجرى نهري' : 'river reach'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-0.5 w-5" style={{ background: 'repeating-linear-gradient(90deg,#a855f7 0 3px,transparent 3px 5px)' }} />
+                    <span>{ar ? 'مجرى عند منشأة قائمة أو مسقط كبير' : 'reach at an existing dam or a big fall'}</span>
+                  </span>
+                </div>
+              </>
+            ) : null}
             <p className="muted">
               {ar
                 ? 'الطرق خطوط رمادية رقيقة. والمساحة الخضراء الداكنة هي حدود الدولة، والقطع نقاط داخل الحدود وليست مضلعات: كل نقطة قطعة بمساحة مكتوبة بجانبها.'

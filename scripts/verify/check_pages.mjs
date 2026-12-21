@@ -74,6 +74,18 @@ const SCAN = `(() => {
   return out
 })()`
 
+// The reader's arithmetic test: take the inputs the page prints and recompute the LCOE it prints.
+// If a reader with a calculator gets a different number, the page is wrong however the code got there.
+const LCOE_CHECK = `(() => {
+  const g = (k) => { const el = document.querySelector('[data-metric="' + k + '"]'); return el ? parseFloat(el.textContent.replace(/[^0-9.\-]/g, '')) : null }
+  const capex = g('capex'), opex = g('opex'), cfPct = g('cf'), waccPct = g('wacc'), life = g('life'), shown = g('lcoe')
+  if ([capex, opex, cfPct, waccPct, life, shown].some((v) => v === null || Number.isNaN(v))) return { skipped: true }
+  const cf = cfPct / 100, wacc = waccPct / 100
+  const annuity = (1 - Math.pow(1 + wacc, -life)) / wacc
+  const want = (capex + opex * annuity) / (cf * 8760 * annuity) * 1000
+  return { capex, opex, cfPct, waccPct, life, shown, want: Math.round(want * 10) / 10, diff: Math.round(Math.abs(want - shown) * 100) / 100 }
+})()`
+
 const problems = []
 for (const lang of ['ar', 'en']) {
   await send('Page.navigate', { url: `${BASE}/` })
@@ -88,6 +100,11 @@ for (const lang of ['ar', 'en']) {
     for (const n of scan.numbers) problems.push({ route, lang, kind: `number-${n.kind}`, detail: `${n.text} (${n.cls})` })
     for (const b of scan.broken) problems.push({ route, lang, kind: 'broken-text', detail: b })
     for (const l of scan.latin) problems.push({ route, lang, kind: 'latin-on-arabic', detail: `${l.words.join(',')} in "${l.text}" <${l.tag}>` })
+    if (route.startsWith('/country/')) {
+      const lc = await evaluate(LCOE_CHECK).catch(() => null)
+      if (lc && !lc.skipped && lc.diff > 0.6) problems.push({ route, lang, kind: 'lcoe-does-not-recompute', detail: `page shows ${lc.shown}, its own inputs give ${lc.want} (capex ${lc.capex}, opex ${lc.opex}, cf ${lc.cfPct}%, wacc ${lc.waccPct}%, life ${lc.life})` })
+      if (lc && lc.skipped) problems.push({ route, lang, kind: 'lcoe-inputs-missing', detail: 'a printed input or the printed LCOE is missing from the page' })
+    }
   }
 }
 

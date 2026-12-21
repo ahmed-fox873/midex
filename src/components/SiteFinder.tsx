@@ -72,6 +72,7 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
   const [rankChoice, setRankChoice] = useState<'solar' | 'wind' | null>(null)
   const rankBy = rankChoice ?? defaultRank
   const [show, setShow] = useState({ grid: true, roads: false, cities: true })
+  const [hasHydro, setHasHydro] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -257,8 +258,9 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
               show={show}
               ar={ar}
               onPick={(b: Block) => setActiveBlock(b)}
+              onHydro={setHasHydro}
             /></Suspense></MapBoundary></InView>
-            <MapLegend scope="country" />
+            <MapLegend scope="country" hydro={hasHydro} />
             <p className="border-t border-white/8 px-3 py-1.5 text-[10px] text-white/45">
               {ar
                 ? `كل نقطة موقع مرشح؛ المعروض أفضل ${formatNumber(data.blocks.length, 0, lang)} من ${formatNumber(data.block_total, 0, lang)}، والحلقة الأفتح للعشرة في القائمة.${layers ? ' والخطوط هي الشبكة والطرق التي بُني عليها الترتيب.' : ''}`

@@ -110,7 +110,7 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
             <div className="text-xs text-white/50">{ar ? 'التكلفة' : 'Cost'}</div>
             <div className={`mt-1 ${big}`}>{formatNumber(capexUsdM, 1, lang)}<span className="text-sm font-normal text-white/55"> M$</span></div>
             <div className="muted mt-1 text-xs">
-              {ar ? 'إنشاء' : 'installed'} · {formatNumber(lcoeUsdPerMwh, 1, lang)} USD/MWh
+              {ar ? 'إنشاء' : 'installed'} · <span data-metric="lcoe">{formatNumber(lcoeUsdPerMwh, 1, lang)}</span> USD/MWh
             </div>
             <div className="muted mt-1 text-[11px] text-white/35">
               {ar ? `إجمالي العمر: ${formatNumber(totalCostUsdM, 1, lang)} M$` : `lifetime: ${formatNumber(totalCostUsdM, 1, lang)} M$`}
@@ -237,11 +237,12 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
         </div>
 
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
-          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'معامل السعة' : 'capacity factor'}</dt><dd className="num">{(cf * 100).toFixed(1)}%</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'معامل السعة' : 'capacity factor'}</dt><dd className="num" data-metric="cf">{(cf * 100).toFixed(1)}%</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'الإشعاع' : 'insolation'}</dt><dd className="num">{place.insolationKwhM2Year === null ? t('unavailable') : `${formatNumber(place.insolationKwhM2Year, 0, lang)} kWh/m²/yr`}</dd></div>
-          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'الإنشاء' : 'installed cost'}</dt><dd className="num">{formatNumber(inputs.capexUsdPerKw, 0, lang)} $/kW</dd></div>
-          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'التشغيل' : 'O&M'}</dt><dd className="num">{formatNumber(inputs.opexUsdPerKwYear, 1, lang)} $/kW/yr</dd></div>
-          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'العمر' : 'life'}</dt><dd className="num">25 {ar ? 'سنة' : 'yr'}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'الإنشاء' : 'installed cost'}</dt><dd className="num" data-metric="capex">{formatNumber(inputs.capexUsdPerKw, 0, lang)} $/kW</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'التشغيل' : 'O&M'}</dt><dd className="num" data-metric="opex">{formatNumber(inputs.opexUsdPerKwYear, 1, lang)} $/kW/yr</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'العمر' : 'life'}</dt><dd className="num" data-metric="life">25 {ar ? 'سنة' : 'yr'}</dd></div>
+          <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'سعر الخصم' : 'discount rate'}</dt><dd className="num" data-metric="wacc">{(inputs.waccReal * 100).toFixed(1)}%</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-white/50">{ar ? 'كثافة الشبكة' : 'grid intensity'}</dt><dd className="num">{place.gridIntensity === null ? t('unavailable') : `${formatNumber(place.gridIntensity, 0, lang)} g/kWh`}</dd></div>
         </dl>
 
