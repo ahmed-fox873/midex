@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { useScores, formatDate } from '../lib/data'
 import { Panel, SourceChip } from '../components/Provenance'
@@ -227,6 +228,17 @@ export function Methodology() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="mt-10">
+        <Panel title={lang === 'ar' ? 'كل رقم وأين يظهر' : 'Every figure, and where it is stated'}>
+          <p className="muted text-sm leading-relaxed">
+            {lang === 'ar'
+              ? 'كل رقم يعرضه الموقع مذكور في صفحة واحدة مع مصدره ونوعه وأين يظهر: مُبلَّغ من المصدر، أو محسوب، أو خيار منهجي، أو اصطلاح.'
+              : 'Every number the site shows is listed on one page with its origin, its kind and where it appears: reported by a source, computed, a modelling choice, or a convention.'}
+          </p>
+          <Link to="/figures" className="btn-ghost mt-3 inline-block text-xs">{lang === 'ar' ? 'افتح القائمة' : 'Open the list'}</Link>
+        </Panel>
       </section>
 
       <section className="mt-10">

@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process'
 // prefix too: otherwise every asset 404s and the app never mounts
 const BASE = process.argv[2] ?? 'http://localhost:4180'
 const PORT = 9361
-const ROUTES = ['/', '/map', '/methodology', '/participate', '/about', '/country/EGY', '/country/MAR', '/country/BHR', '/country/PSE', '/country/NER', '/country/ZAF', '/country/CPV', '/country/notacountry']
+const ROUTES = ['/', '/map', '/methodology', '/participate', '/about', '/figures', '/country/EGY', '/country/MAR', '/country/BHR', '/country/PSE', '/country/NER', '/country/ZAF', '/country/CPV', '/country/notacountry']
 
 // Latin runs that belong on the Arabic page: units, source names, licence names, coordinates.
 const LATIN_OK = /^(MW|GW|kWh|MWh|GWh|TWh|km|kV|m\/s|m²|m2|USD|M\$|tCO₂|tCO2|CO₂|CO2|\$|yr|toe|k|bbl|NASA|POWER|IRENA|Ember|IPCC|AR5|AR6|Natural|Earth|OpenStreetMap|OSM|ODbL|AWS|Terrain|World|Bank|Supabase|ISO3|GHI|LCOE|WACC|PPA|PV|CSP|kW|tCO|Global|Solar|Atlas|Wind|turbine|curve|MERRA|SYN1DEG|Vestas|NASA POWER|2001–2025|2025|2024|2014|vs|https?:\/\/\S+)$/i

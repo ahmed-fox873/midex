@@ -54,7 +54,9 @@ export function About() {
           </ul>
           <p className="muted mt-3 text-xs leading-relaxed">
             {ar ? 'القائمة الكاملة بالتحديثات والتراخيص في ' : 'The full list with update cadence and licences is on the '}
-            <Link to="/methodology" className="text-leaf-300 hover:underline">{ar ? 'صفحة المنهجية' : 'method page'}</Link>.
+            <Link to="/methodology" className="text-leaf-300 hover:underline">{ar ? 'صفحة المنهجية' : 'method page'}</Link>
+            {ar ? '، ولكل رقم صفحة تجمع مصدره ونوعه: ' : '. Every figure and its status are listed on '}
+            <Link to="/figures" className="text-leaf-300 hover:underline">{ar ? 'قائمة الأرقام' : 'the figures page'}</Link>.
           </p>
         </Panel>
 
