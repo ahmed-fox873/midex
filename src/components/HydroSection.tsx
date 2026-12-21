@@ -3,7 +3,7 @@ import { useI18n } from '../i18n'
 import { asset, formatNumber } from '../lib/data'
 import { SourceChip } from './Provenance'
 
-type Reach = { id: number; cms: number; km: number; ord: number; up_m: number; down_m: number; head_m: number; mw: number; p: [number, number][] }
+type Reach = { id: number; cms: number; km: number; ord: number; up_m: number; down_m: number; head_m: number; mw: number; p: [number, number][]; flag?: 'structure' | 'fall'; structure?: string; structure_ar?: string; structure_km?: number }
 type File = {
   meta: { country: string; source: string; licence: string; terrain: string; method: string; efficiency: number; flow_cutoff_cms: number; generated_at: string; reaches: number; reaches_without_terrain: number }
   reaches: Reach[]
@@ -67,6 +67,7 @@ export function HydroSection({ iso3 }: { iso3: string }) {
                 <th className="px-2 py-2 text-start font-medium">{ar ? 'طول المقطع كم' : 'reach km'}</th>
                 <th className="px-2 py-2 text-start font-medium">{ar ? 'الانحدار م' : 'fall m'}</th>
                 <th className="px-2 py-2 text-start font-medium">{ar ? 'القدرة م.و' : 'power MW'}</th>
+                <th className="px-2 py-2 text-start font-medium">{ar ? 'قائم بالفعل' : 'already built'}</th>
               </tr>
             </thead>
             <tbody>
@@ -76,6 +77,17 @@ export function HydroSection({ iso3 }: { iso3: string }) {
                   <td className="num px-2 py-1.5">{formatNumber(r.km, 1, lang)}</td>
                   <td className="num px-2 py-1.5">{formatNumber(r.head_m, 0, lang)}</td>
                   <td className="num px-2 py-1.5 text-sky-300">{formatNumber(r.mw, 0, lang)}</td>
+                  <td className="px-2 py-1.5">
+                    {r.flag === 'structure' ? (
+                      <span className="rounded bg-amber-300/15 px-1.5 py-0.5 text-[10px] text-amber-200">
+                        {ar ? (r.structure_ar ?? r.structure) : r.structure}
+                      </span>
+                    ) : r.flag === 'fall' ? (
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">
+                        {ar ? 'انحدار كبير: تحقّق من سد قائم' : 'large fall: check for an existing dam'}
+                      </span>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -85,6 +97,11 @@ export function HydroSection({ iso3 }: { iso3: string }) {
           {ar
             ? `مجموع القدرة على كل المقاطع ${formatNumber(totalMw, 0, lang)} م.و، وهو مجموع فيزيائي لا إمكانات قابلة للبناء: المقاطع متتالية على النهر نفسه، فلا تُجمع.`
             : `The sum over every reach is ${formatNumber(totalMw, 0, lang)} MW, and it is a physical total, not buildable potential: the reaches sit one after another on the same river, so they cannot be added up.`}
+        </p>
+        <p className="muted mt-2 text-[11px] leading-relaxed text-white/45">
+          {ar
+            ? `الصفوف الموسومة باسم سد أو هدار هي منشآت قائمة، والرقم يصفها لا موقعًا جديدًا: ${formatNumber(data.meta.reaches, 0, lang)} مقطعًا، منها ${formatNumber((data.meta as { flagged_structures?: number }).flagged_structures ?? 0, 0, lang)} عند منشأة قائمة معروفة و${formatNumber((data.meta as { flagged_fall?: number }).flagged_fall ?? 0, 0, lang)} بانحدار كبير يستحق التحقق. قائمة المنشآت من مصادر عامة، لا من قاعدة السدود العالمية، لأن ترخيصها لم يُقرأ بعد.`
+            : `Rows tagged with a dam or barrage are existing structures, and the figure describes them, not a new site: of ${formatNumber(data.meta.reaches, 0, lang)} reaches, ${formatNumber((data.meta as { flagged_structures?: number }).flagged_structures ?? 0, 0, lang)} sit at a known structure and ${formatNumber((data.meta as { flagged_fall?: number }).flagged_fall ?? 0, 0, lang)} carry a large fall that needs checking. The structure list is a short public list, not the global dam database, whose licence has not been read yet.`}
         </p>
         <p className="muted mt-1 text-[10px] text-white/35">
           HydroRIVERS v1, HydroSHEDS · {data.meta.licence}

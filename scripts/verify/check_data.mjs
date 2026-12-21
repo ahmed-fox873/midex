@@ -302,6 +302,28 @@ check('regions inside their own territory', () => {
   return bad
 })
 
+// 10. the hydro layer, where it exists: every reach has flow, a fall and a power that follows from
+// them, and a country never looks drier than it is because a terrain tile was missing
+check('hydro reaches are complete and their power follows from their own numbers', () => {
+  const bad = []
+  const dir = path.join(DATA, 'hydro')
+  if (!fs.existsSync(dir)) return bad
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json') && !x.includes('-structures'))) {
+    const iso = f.replace('.json', '')
+    const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+    if (!Array.isArray(d.reaches) || !d.reaches.length) bad.push(`${iso}: hydro file with no reaches`)
+    if (!d.meta?.licence) bad.push(`${iso}: hydro file without a licence line`)
+    for (const r of d.reaches) {
+      if (!(r.cms > 0)) bad.push(`${iso}: reach ${r.id} flow ${r.cms}`)
+      if (!(r.head_m >= 0)) bad.push(`${iso}: reach ${r.id} head ${r.head_m}`)
+      const want = (9.81 * 1000 * r.cms * r.head_m * (d.meta?.efficiency ?? 0.85)) / 1e6
+      if (Math.abs(want - r.mw) > Math.max(0.05, want * 0.02)) bad.push(`${iso}: reach ${r.id} power ${r.mw} but its own numbers give ${want.toFixed(2)}`)
+      if (!Array.isArray(r.p) || r.p.length < 2) bad.push(`${iso}: reach ${r.id} without geometry`)
+    }
+  }
+  return bad
+})
+
 const failed = results.filter((r) => !r.ok)
 for (const r of results) {
   console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `  (${r.count})`}`)
