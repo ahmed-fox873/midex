@@ -13,7 +13,6 @@ export type Country = {
   lon: number | null
 }
 
-export type Technology = 'solar' | 'wind'
 
 export type CountryScore = {
   best_quartile_score: number | null
