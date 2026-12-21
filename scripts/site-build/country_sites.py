@@ -24,6 +24,7 @@ os.makedirs(PBF_DIR, exist_ok=True)
 
 MAX_CELLS = 320000
 MAX_TILES = 320
+TERRITORY_CUT = {'MAR': 27.67}   # see scripts/precompute.mjs LAT_CUT
 MAX_RING = 6          # 0.6 degrees, about 66 km
 BLOCK = 2             # 2x2 cells per candidate site
 MW_PER_KM2 = 10
@@ -437,6 +438,16 @@ def build(iso3, deadline):
             ring = [px(x, y) for x, y in poly[0]]
             if len(ring) >= 3:
                 d.polygon(ring, fill=1)
+
+    # Territory rules, identical to the ones the country score is built with in
+    # scripts/precompute.mjs: Natural Earth's Morocco ring covers Western Sahara, so the land south of
+    # the recognised border is not Morocco's to screen. Applied to the mask itself, so the denominator
+    # (land cells) and the numerator (screened blocks) describe the same territory.
+    cut = TERRITORY_CUT.get(iso3)
+    if cut is not None:
+        cut_j = int((maxLat - cut) / step) + 1
+        if cut_j < H:
+            d.rectangle([0, max(0, cut_j), W, H], fill=0)
 
     mask = Image.new('L', (W, H), 0)
     md = ImageDraw.Draw(mask)
