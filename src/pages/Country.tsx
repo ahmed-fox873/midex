@@ -8,6 +8,7 @@ import { CountrySearch } from '../components/CountrySearch'
 import { Skeleton } from '../components/Skeleton'
 import { SourceChip } from '../components/Provenance'
 import { incomeLabel, regionLabel } from '../lib/labels'
+import { fossilSharePct } from '../lib/value'
 
 export function CountryPage() {
   const { iso3 } = useParams()
@@ -30,6 +31,11 @@ export function CountryPage() {
   const car = carbon.data?.countries[iso]
   const name = ar ? (country?.name_ar ?? country?.name_en ?? iso) : (country?.name_en ?? iso)
 
+  const fossil = fossilSharePct(car?.mix)
+  const solarQ = score?.solar?.best_quartile_score ?? null
+  const windQ = score?.wind?.best_quartile_score ?? null
+  const defaultRank: 'solar' | 'wind' = solarQ !== null && (windQ === null || solarQ >= windQ) ? 'solar' : 'wind'
+
   const regions = regionsFile.data?.regions ?? []
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -45,6 +51,7 @@ export function CountryPage() {
         insolationKwhM2Year: picked.solar_insolation,
         gridIntensity: car?.intensity ?? null,
         carbonYear: car?.latest_year ?? null,
+        fossilSharePct: fossil,
         cells: picked.solar_cells,
         note: picked.basis === 'nearest'
           ? (ar
@@ -61,6 +68,7 @@ export function CountryPage() {
         insolationKwhM2Year: score?.solar?.top_quartile_insolation_kwh_m2_year ?? null,
         gridIntensity: car?.intensity ?? null,
         carbonYear: car?.latest_year ?? null,
+        fossilSharePct: fossil,
         cells: score?.solar?.cells ?? 0,
         note: ar ? 'رقم الدولة كلها. اختر منطقة بالأسفل لترى أرقامها هي.' : 'The whole country. Pick an area below to see that area\u2019s own numbers.',
       }
@@ -173,7 +181,7 @@ export function CountryPage() {
         </div>
       </div>
 
-      <SiteFinder iso3={iso} gridIntensity={car?.intensity ?? null} />
+      <SiteFinder iso3={iso} gridIntensity={car?.intensity ?? null} fossilSharePct={fossil} defaultRank={defaultRank} />
 
       <section className="mt-8 grid gap-4 md:grid-cols-2">
         <div className="card">

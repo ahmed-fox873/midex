@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { formatDate, formatNumber, useCountries, useScreeningStatus, useSummary, useWorld } from '../lib/data'
+import { formatDate, formatNumber, useCarbon, useCountries, useScreeningStatus, useSummary, useWorld } from '../lib/data'
+import { fossilSharePct } from '../lib/value'
 import { CountrySearch } from '../components/CountrySearch'
 import { HeroScene } from '../components/HeroScene'
 import { PlantPlanner } from '../components/PlantPlanner'
@@ -14,7 +15,9 @@ export function Home() {
   const countries = useCountries()
   const summary = useSummary()
   const world = useWorld()
+  const carbon = useCarbon()
   const d = summary.data?.default
+  const fossil = fossilSharePct(d ? carbon.data?.countries[d.iso]?.mix : null)
   const topRef = useReveal<HTMLDivElement>()
 
   const shapes = world.data?.shapes ?? []
@@ -130,7 +133,7 @@ export function Home() {
             ) : null}
           </Link>
 
-          <Link to="/map?tech=hydro" className="card group py-4 hover:border-white/20">
+          <Link to="/map" className="card group py-4 hover:border-white/20">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold">{ar ? 'المائية (قائم)' : 'Hydro (existing)'}</span>
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#38bdf8' }} />
@@ -163,6 +166,7 @@ export function Home() {
               insolationKwhM2Year: d.solar_insolation,
               gridIntensity: d.carbon_intensity,
               carbonYear: d.carbon_year,
+              fossilSharePct: fossil,
               cells: d.solar_cells,
             }}
           />

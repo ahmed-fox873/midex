@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { asset, formatNumber } from '../lib/data'
 import { plantOutcome, solarCf, type Tech } from '../lib/plant'
 import { capacityFactor } from '../lib/wind'
+import { FOSSIL_BENCHMARK, displacedValue } from '../lib/value'
 import { SourceChip } from './Provenance'
 import { parcelReason } from '../lib/parcel'
 import { Legend } from './Legend'
@@ -53,13 +54,22 @@ type Layers = {
 /** Voltage classes, so a 400 kV line and a 66 kV line cannot look alike. */
 const VOLT_COLOR = (v: number | null) => (v === null ? '#7c8a85' : v >= 300 ? '#fbbf24' : v >= 100 ? '#2dd4bf' : '#94a3b8')
 
-export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensity: number | null }) {
+export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 'solar' }: {
+  iso3: string
+  gridIntensity: number | null
+  fossilSharePct: number | null
+  defaultRank?: 'solar' | 'wind'
+}) {
   const { t, lang } = useI18n()
   const ar = lang === 'ar'
   const [data, setData] = useState<Sites | null>(null)
   const [missing, setMissing] = useState(false)
   const [activeBlock, setActiveBlock] = useState<Block | null>(null)
   const [layers, setLayers] = useState<Layers | null>(null)
+  // null means "follow the country's stronger resource", so the choice survives the moment the
+  // scores arrive without freezing on whatever was known at first render
+  const [rankChoice, setRankChoice] = useState<'solar' | 'wind' | null>(null)
+  const rankBy = rankChoice ?? defaultRank
   const [show, setShow] = useState({ grid: true, roads: false, cities: true })
 
   useEffect(() => {
@@ -98,15 +108,32 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
   }
   if (!data) return null
 
+  // The stored score is the solar one, built in the pipeline as 60% resource + 40% access. The wind
+  // score is the same shape with the wind resource in the same slot, computed here from the wind
+  // speed and access terms the parcel already carries, so switching technology re-ranks the same
+  // screened land and changes nothing else.
+  const VOLTAGE_FACTOR: Record<string, number> = { hv: 0.95, mv: 0.6, lv: 0.35, unknown: 0.75 }
+  const windResource = (ms: number) => Math.max(0, Math.min(1, (ms - 4.0) / (9.0 - 4.0)))
+  const accessOf = (b: Block) => Math.exp(-(b.penalty ?? 0) / 30) * (VOLTAGE_FACTOR[b.grid_class ?? 'unknown'] ?? 0.75)
+  const rankScoreOf = (b: Block): number | null => {
+    if (rankBy === 'solar') return b.score
+    if (typeof b.wind_ms !== 'number' || !Number.isFinite(b.wind_ms)) return null
+    return Math.round(100 * (0.6 * windResource(b.wind_ms) + 0.4 * accessOf(b)) * 10) / 10
+  }
   // one site per half-degree bin, so the list shows different parts of the country rather than
-  // ten neighbouring blocks that share the same one-degree irradiance value
+  // ten neighbouring blocks that share the same one-degree value
   const seen = new Set<string>()
-  const top = data.blocks.filter((b) => {
-    const key = `${Math.round(b.lat * 2)}:${Math.round(b.lon * 2)}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  }).slice(0, 10)
+  const top = data.blocks
+    .map((b) => ({ b, rank: rankScoreOf(b) }))
+    .filter((x): x is { b: Block; rank: number } => x.rank !== null)
+    .sort((x, y) => y.rank - x.rank)
+    .filter(({ b }) => {
+      const key = `${Math.round(b.lat * 2)}:${Math.round(b.lon * 2)}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, 10)
   /** A parcel is labelled with a technology only when both resources are known, and the label is the
    *  cheaper of the two at that parcel, so the card's cost and its technology always agree. */
   const optionsOf = (b: Block) => {
@@ -159,9 +186,28 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             <h2 className="text-lg font-semibold">{ar ? 'أراضي مرشحة للبناء' : 'Candidate land'}</h2>
             <p className="muted mt-1 max-w-2xl text-xs leading-relaxed">
               {ar
-                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.physical_share ?? data.coverage.share ?? 0, 1, lang)}% من الأراضي تمرّ من الفحص المادي (التضاريس والاستبعادات والانحدار)؛ و${formatNumber(data.coverage.share ?? 0, 1, lang)}% منها أيضًا داخل مدى خط كهرباء مرسوم، عبر${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ قوة الشمس + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
-                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.physical_share ?? data.coverage.share ?? 0, 1, lang)}% of the land passes the physical screen (terrain, exclusions, slope); ${formatNumber(data.coverage.share ?? 0, 1, lang)}% also lies within reach of a mapped power line, across ${formatNumber(data.block_total, 0, lang)} of them at ${formatNumber(top[0]?.area_km2 ?? 0, 0, lang)} km². Ranking = 60% sunshine + 40% access (grid, road, city). A missing mapped line does not prove there is no grid.`}
+                ? `شبكة بخلية ${data.meta.grid_km} كم، بعد استبعاد الماء والعمران والزراعة والمحميات والمنحدرات فوق ٥٪. ${formatNumber(data.coverage.physical_share ?? data.coverage.share ?? 0, 1, lang)}% من الأراضي تمرّ من الفحص المادي (التضاريس والاستبعادات والانحدار)؛ و${formatNumber(data.coverage.share ?? 0, 1, lang)}% منها أيضًا داخل مدى خط كهرباء مرسوم، عبر ${formatNumber(data.block_total, 0, lang)} موقعًا بحجم ${formatNumber(top[0]?.b.area_km2 ?? 0, 0, lang)} كم². الترتيب = ٦٠٪ ${rankBy === 'solar' ? 'قوة الشمس' : 'قوة الرياح عند ٥٠ مترًا'} + ٤٠٪ سهولة الوصول (شبكة، طريق، مدينة).`
+                : `A ${data.meta.grid_km} km grid after excluding water, built-up land, farmland, protected areas and slopes over 5%. ${formatNumber(data.coverage.physical_share ?? data.coverage.share ?? 0, 1, lang)}% of the land passes the physical screen (terrain, exclusions, slope); ${formatNumber(data.coverage.share ?? 0, 1, lang)}% also lies within reach of a mapped power line, across ${formatNumber(data.block_total, 0, lang)} of them at ${formatNumber(top[0]?.b.area_km2 ?? 0, 0, lang)} km². Ranking = 60% ${rankBy === 'solar' ? 'sunshine' : 'wind at 50 m'} + 40% access (grid, road, city). A missing mapped line does not prove there is no grid.`}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-white/40">{ar ? 'رتّب حسب' : 'rank by'}</span>
+              {(['solar', 'wind'] as const).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setRankChoice(k)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${rankBy === k ? 'bg-leaf-400 text-forest-950' : 'border border-white/12 text-white/60'}`}
+                >
+                  {k === 'solar' ? t('score_solar') : t('score_wind')}
+                </button>
+              ))}
+            </div>
+            {rankBy === 'wind' ? (
+              <p className="muted mt-1 text-[11px] leading-relaxed text-amber-200/60">
+                {ar
+                  ? 'نفس الأرض التي مرّت من الفحص، مرتّبة بقوة الرياح؛ حد الانحدار ٥٪ وُضع للشمس وهو متحفظ للرياح.'
+                  : 'The same screened land, ranked by wind. The 5% slope limit was set for solar and is conservative for wind.'}
+              </p>
+            ) : null}
             <p className="mt-1 text-[11px] text-leaf-300/80">
               {ar
                 ? `مُفحوصة: تغطية التضاريس كاملة، ${formatNumber(data.meta.tiles ?? 0, 0, lang)} من ${formatNumber(data.meta.tiles_needed ?? data.meta.tiles ?? 0, 0, lang)} مربّعًا عند المستوى ${data.meta.terrain_zoom ?? 9}.`
@@ -204,7 +250,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
               iso3={iso3}
               bbox={data.bbox}
               blocks={data.blocks}
-              listed={top}
+              listed={top.map((x) => x.b)}
               active={activeBlock}
               layers={layers}
               show={show}
@@ -226,7 +272,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
         ) : null}
 
         <ol className="mt-4 grid gap-1.5 sm:grid-cols-2">
-          {top.map((b, i) => {
+          {top.map(({ b, rank }, i) => {
             const capacity = Math.round(b.area_km2 * MW_PER_KM2)
             const pick = techOf(b)
             const out = outcomeOf(b)
@@ -245,7 +291,7 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                 </div>
                 <div className="muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
                   <bdi dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : ''}</bdi>
-                  <span className="text-leaf-300">{ar ? 'الملاءمة' : 'score'} {b.score ?? '—'}</span>
+                  <span className="text-leaf-300">{ar ? 'الملاءمة' : 'score'} {rank}</span>
                   <span className="text-white/35">{open ? (ar ? 'إغلاق' : 'close') : (ar ? 'التفاصيل' : 'details')}</span>
                 </div>
                 {open ? (
@@ -281,6 +327,23 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
                           <div><dt className="text-white/45">{ar ? 'الطاقة السنوية' : 'annual energy'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(out.annualGwh, 0, 'en')} GWh/yr</bdi></dd></div>
                           <div><dt className="text-white/45">{ar ? 'وقود مُستبدَل سنويًا' : 'fuel displaced a year'}</dt><dd className="num"><bdi dir="ltr">{formatNumber(out.barrelsYear / 1000, 0, 'en')}k barrels/yr</bdi></dd></div>
                           <div><dt className="text-white/45">{ar ? 'انبعاثات متجنَّبة سنويًا' : 'avoided emissions a year'}</dt><dd className="num text-leaf-300"><bdi dir="ltr">{out.avoidedTYear === null ? t('unavailable') : `${formatNumber(out.avoidedTYear, 0, 'en')} t/yr`}</bdi></dd></div>
+                          {(() => {
+                            const v = displacedValue({
+                              annualGwh: out.annualGwh,
+                              capexUsdM: out.capexUsdM,
+                              capacityMw: capacity,
+                              opexUsdPerKwYear: out.inputs.opexUsdPerKwYear,
+                              fossilSharePct,
+                              benchmarkUsdPerMwh: FOSSIL_BENCHMARK.usdPerMwh,
+                              lifetimeYears: out.inputs.lifetimeYears,
+                            })
+                            return (
+                              <>
+                                <div><dt className="text-white/45">{ar ? 'قيمة الكهرباء المُزاحة' : 'value of electricity displaced'}</dt><dd className="num text-leaf-300"><bdi dir="ltr">{v === null ? t('unavailable') : `${formatNumber(v.netAnnualUsd / 1e6, 2, 'en')} M$/yr`}</bdi></dd></div>
+                                <div><dt className="text-white/45">{ar ? 'استرداد التكلفة' : 'simple payback'}</dt><dd className="num"><bdi dir="ltr">{v === null || v.paybackYears === null ? t('unavailable') : `${formatNumber(v.paybackYears, 1, 'en')} yr`}</bdi></dd></div>
+                              </>
+                            )
+                          })()}
                         </>
                       ) : null}
                     </dl>
@@ -303,8 +366,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             </li>
             <li>
               {ar
-                ? 'لا تشمل: ملكية الأرض، ولا التصاريح، ولا تكلفة التوصيل الفعلية.'
-                : 'Not included: land ownership, permits, or the real cost of a connection.'}
+                ? 'لا تشمل: ملكية الأرض، ولا التصاريح، ولا سعة التوصيل ولا تكلفته.'
+                : 'Not included: land ownership, permits, or the capacity and cost of a connection.'}
             </li>
             <li>
               {ar
@@ -313,8 +376,8 @@ export function SiteFinder({ iso3, gridIntensity }: { iso3: string; gridIntensit
             </li>
             <li>
               {ar
-                ? 'لا تشمل: الشبكة الكهربائية، الطرق، ملكية الأرض، التصاريح، ولا قرب المستهلكين. هذه شروط حقيقية لأي قرار بناء.'
-                : 'Not included: the electricity grid, roads, land ownership, permits, or distance to demand. Those decide real projects.'}
+                ? 'الترتيب يستخدم المسافة إلى أقرب خط مرسوم وأقرب طريق، لكنه لا يعني أن الخط يستطيع استقبال هذه القدرة: سعة الشبكة غير معروفة، ولا قرب المستهلكين. هذه شروط حقيقية لأي قرار بناء.'
+                : 'The ranking uses the distance to the nearest mapped line and road. That is not evidence the line can carry this plant: grid capacity is unknown, and distance to demand is not counted. Those decide real projects.'}
             </li>
           </ul>
         </div>

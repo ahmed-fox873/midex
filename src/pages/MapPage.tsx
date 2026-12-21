@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { asset, formatNumber, useSiteIndex } from '../lib/data'
@@ -45,7 +45,7 @@ export function MapPage() {
   const sites = useSiteIndex()
   const ready = (iso: string) => Boolean(sites.data?.countries?.[iso])
 
-  useMemo(() => {
+  useEffect(() => {
     fetch(asset('data/world.json'), { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: WorldFile) => setWorld(d))
