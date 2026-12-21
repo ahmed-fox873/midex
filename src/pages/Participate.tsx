@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../lib/data'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { PledgeForm } from '../components/PledgeForm'
 import { Panel, SourceChip } from '../components/Provenance'
 
 type Project = {
@@ -100,7 +101,9 @@ export function Participate() {
   }
 
   return (
-    <div className="shell py-12">
+    <div>
+      <div className="shell pt-6"><PledgeForm /></div>
+      <div className="shell py-12">
       <h1 className="h-title text-3xl sm:text-4xl">{t('participate')}</h1>
       <p className="muted mt-4 max-w-3xl text-base leading-relaxed">{t('participate_body')}</p>
 
@@ -211,6 +214,7 @@ export function Participate() {
           {note ? <p className="text-xs text-leaf-300">{note}</p> : null}
         </div>
       )}
+    </div>
     </div>
   )
 }
