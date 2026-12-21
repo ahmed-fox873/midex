@@ -1,3 +1,9 @@
+// SECRETS THIS FILE READS, exactly three, all set on the Edge Functions secrets screen:
+//   SUPABASE_URL          the project URL, https://<ref>.supabase.co
+//   SUPABASE_SECRET_KEY   the sb_secret_... key. Never sent to a browser.
+//   PLEDGE_PEPPER         a long random string, at least 32 characters. Used to hash emails.
+// With any of the three missing the function refuses every request and stores nothing.
+//
 // The only path that can write a pledge. The service role key lives here, in the function's own
 // secrets, and never reaches the browser: the client posts {country, email} to this URL and gets back
 // {ok:true} or a refusal. If the secrets are missing the function refuses everything and says so.
