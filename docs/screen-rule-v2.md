@@ -44,4 +44,8 @@ Pending and why:
   Geofabrik extract (258 MB) clipped to the country.
 - EGY: its dedicated build reads a pre-extracted exclusion file whose kinds are already collapsed, so
   separating meadow from cropland needs a fresh 179 MB extract.
-- SOM: re-screen through the halves route, then decide whether it goes back on the list.
+- SOM: re-screened through the halves route under v2 and it moved only 0.4 -> 0.5, so the meadow rule was
+  not what was suppressing it. Exclusions are modest (123k water, 90k farmland, 58k urban polygons over
+  91,650 land cells), so the loss is in the slope/terrain step: cells whose elevation lookup returns
+  nothing are skipped silently. That is the next thing to isolate before Somalia is published. Somalia
+  stays off the list.
