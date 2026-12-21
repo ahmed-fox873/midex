@@ -6,7 +6,7 @@
 // cells whose centres fall inside its boundary, so it is a regional average, not a plot-level answer.
 //
 // Boundaries: Natural Earth 1:10m admin-1, public domain.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { solarScoreFromGhi, windScore, capacityFactor, solarCf, aggregateCells } from './lib/model.mjs'
@@ -121,10 +121,21 @@ const centroidOf = (geometry) => {
   return n ? { lon: lon / n, lat: lat / n } : null
 }
 
+// Territory rules, the same ones the country score and the parcel screen use: Natural Earth's
+// Morocco ring covers Western Sahara, so its admin-1 units are not Moroccan regions here.
+const TERRITORY_CUT = { MAR: 27.67 }
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',').map((s) => s.trim().toUpperCase()) : null
+
 const byCountry = new Map()
 for (const f of admin.features) {
   const iso = f.properties.adm0_a3
   if (!scores.countries[iso]) continue
+  if (ONLY && !ONLY.includes(iso)) continue
+  const cut = TERRITORY_CUT[iso]
+  if (cut !== undefined) {
+    const c = centroidOf(f.geometry)
+    if (c && c.lat < cut) continue
+  }
   const list = byCountry.get(iso) ?? []
   list.push(f)
   byCountry.set(iso, list)
@@ -134,7 +145,9 @@ mkdirSync(join(OUT, 'regions'), { recursive: true })
 // every write carries the time it was made, so a file can be dated without guessing
 const STAMP = new Date().toISOString()
 
-const index = { meta: { generated_at: STAMP, method_version: scores.meta.method_version, boundaries: 'Natural Earth 1:10m admin-1, public domain', grid: 'NASA POWER 1 degree solar, 0.5x0.625 degree wind, climatology 2001-2025' }, countries: {} }
+const INDEX_FILE = join(OUT, 'regions', 'index.json')
+const previousIndex = ONLY && existsSync(INDEX_FILE) ? JSON.parse(readFileSync(INDEX_FILE, 'utf8')) : null
+const index = { meta: { generated_at: STAMP, method_version: scores.meta.method_version, boundaries: 'Natural Earth 1:10m admin-1, public domain', grid: 'NASA POWER 1 degree solar, 0.5x0.625 degree wind, climatology 2001-2025' }, countries: previousIndex?.countries ?? {} }
 
 let written = 0
 for (const [iso, features] of byCountry) {

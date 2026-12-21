@@ -291,7 +291,10 @@ export function SiteFinder({ iso3, gridIntensity, fossilSharePct, defaultRank = 
                 </div>
                 <div className="muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
                   <bdi dir="ltr">{kmLabel(b.grid_km)}{b.grid_kv ? ` · ${b.grid_kv} kV` : ''}</bdi>
-                  <span className="text-leaf-300">{ar ? 'الملاءمة' : 'score'} {rank}</span>
+                  <span className="text-leaf-300">
+                    {ar ? 'الملاءمة' : 'score'} {rank}{' '}
+                    <span className="text-white/40">{rankBy === 'solar' ? (ar ? '(شمس)' : '(solar)') : (ar ? '(رياح)' : '(wind)')}</span>
+                  </span>
                   <span className="text-white/35">{open ? (ar ? 'إغلاق' : 'close') : (ar ? 'التفاصيل' : 'details')}</span>
                 </div>
                 {open ? (

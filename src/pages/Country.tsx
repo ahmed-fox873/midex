@@ -88,6 +88,13 @@ export function CountryPage() {
                 : `${formatNumber(site.data.coverage.physical_share, 1, lang)}% of the land passes the physical screen; ${formatNumber(site.data.coverage.share ?? 0, 1, lang)}% also lies within reach of a mapped power line (${formatNumber(site.data.coverage.grid_reach_km ?? 67, 0, lang)} km), across ${formatNumber(site.data.block_total ?? 0, 0, lang)} sites.`}
             </p>
           ) : null}
+          {score?.solar && score.solar.cells < 16 ? (
+            <p className="mt-1 text-[11px] text-amber-200/70">
+              {ar
+                ? `الرقم الوطني مبني على ${formatNumber(score.solar.cells, 0, lang)} خلية من NASA POWER فقط (القاعدة ١٦ خلية)، فاقرأه كمؤشر لا كمتوسط وطني.`
+                : `The country figure rests on ${formatNumber(score.solar.cells, 0, lang)} NASA POWER cells only (the rule is 16), so read it as an indicator, not a national average.`}
+            </p>
+          ) : null}
           {site.data?.meta?.tiles != null ? (
             <p className="mt-1 text-[11px] text-leaf-300/80">
               {ar

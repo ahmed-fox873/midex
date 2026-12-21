@@ -34,8 +34,8 @@ export function PlantPlanner({ place }: { place: PlannerPlace }) {
         <h2 className="text-lg font-semibold">{ar ? 'محطة شمسية هنا' : 'A solar plant here'}</h2>
         <p className="muted mt-2 text-sm">
           {ar
-            ? 'لا يوجد رقم على مستوى الدولة هنا: مساحة الدولة تغطي أقل من ١٦ خلية من خلايا NASA POWER، والقاعدة أننا لا ننشر درجة على عدد أقل من ذلك. قائمة الأراضي في الأسفل تعرض إشعاع كل قطعة على حدة.'
-            : 'No country-level figure here: the country covers fewer than 16 NASA POWER cells, and the rule is that no score is published on fewer than that. The candidate-land list below still shows each parcel\u2019s own irradiance.'}
+            ? 'لا يوجد رقم على مستوى الدولة: شبكة NASA POWER بدرجة واحدة لا تضع مركز خلية داخل أرض هذه الدولة، أو تضع أقل من ١٦ مركزًا. قائمة الأراضي بالأسفل تعرض إشعاع كل قطعة على حدة، مأخوذًا من أقرب خلية.'
+            : 'No country-level figure: NASA POWER\u2019s one-degree grid has no cell centre inside this country\u2019s land, or fewer than 16 of them. The candidate-land list below still shows each parcel\u2019s own irradiance, taken from the nearest cell.'}
         </p>
       </div>
     )

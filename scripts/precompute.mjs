@@ -23,7 +23,9 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }))
 const ONLY = args.countries ? String(args.countries).split(',').map((s) => s.trim().toUpperCase()) : null
 const METHOD_VERSION = 'v1'
-const GRID_DATE = new Date().toISOString().slice(0, 10)
+// the grid date is the date the climatology was pulled, not the date this ran: a batch run on a
+// later day must still merge into the same file, so it can be passed explicitly
+const GRID_DATE = args['grid-date'] ? String(args['grid-date']) : new Date().toISOString().slice(0, 10)
 const PACE_MS = Number(args.pace ?? 300)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -113,6 +115,25 @@ async function loadPolygons() {
     if (!iso) continue
     map.set(String(iso).toUpperCase(), { geometry: f.geometry, name: p.ADMIN, bbox: bboxOf(f.geometry) })
   }
+  // Countries too small to appear in the 1:110m file (Bahrain, Cabo Verde) were silently absent from
+  // the scores and the map, which reads on the site as "no resource here". Their outline comes from
+  // the 1:10m admin-1 file instead, so they get the same treatment as everyone else, with the cell
+  // count carried alongside the number.
+  const admin1 = await cachedJson('admin1-geo', 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson')
+  const merged = new Map()
+  for (const f of admin1.features) {
+    const iso = String(f.properties.adm0_a3 ?? '').toUpperCase()
+    if (!iso || map.has(iso)) continue
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+    const list = merged.get(iso) ?? []
+    for (const poly of polys) list.push(poly)
+    merged.set(iso, list)
+  }
+  for (const [iso, polys] of merged) {
+    const geometry = { type: 'MultiPolygon', coordinates: polys }
+    map.set(iso, { geometry, name: iso, bbox: bboxOf(geometry) })
+  }
+
   // apply the territory decisions
   for (const [iso, excludeFrom] of Object.entries(EXCLUDE_TERRITORIES)) {
     const entry = map.get(iso)
