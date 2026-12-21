@@ -36,7 +36,7 @@ await send('Page.enable')
 const LATIN_SRC = JSON.stringify(LATIN_OK.source)
 const SCAN = `(() => {
   const LATIN = new RegExp(${LATIN_SRC}, 'i')
-  const out = { numbers: [], latin: [], broken: [], text: document.body.innerText.length }
+  const out = { numbers: [], latin: [], broken: [], text: document.body.innerText.length, refuses: false }
   const isLatin = (s) => /[A-Za-z]{3,}/.test(s)
   const val = (el) => (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? String(el.value ?? '') : (el.textContent || '')).trim()
   for (const el of document.querySelectorAll('.num')) {
@@ -45,6 +45,9 @@ const SCAN = `(() => {
     else if (/^(—|-|NaN|undefined|null)$/.test(t)) out.numbers.push({ text: t, cls: el.className, kind: 'placeholder' })
   }
   const body = document.body.innerText
+  // a country whose one-degree grid has no cell centre inside it prints a refusal instead of a
+  // planner, and a dash there is the correct answer, not a missing number: say so, do not fail it
+  out.refuses = /No country-level figure|لا يوجد رقم على مستوى الدولة/.test(body)
   for (const bad of ['NaN', 'undefined', 'null', '[object Object]', 'Infinity']) {
     if (body.includes(bad)) out.broken.push(bad)
   }
@@ -97,13 +100,16 @@ for (const lang of ['ar', 'en']) {
     let scan
     try { scan = await evaluate(SCAN) } catch (e) { problems.push({ route, lang, kind: 'threw', detail: String(e).slice(0, 120) }); continue }
     if (scan.text < 300) problems.push({ route, lang, kind: 'empty-page', detail: `${scan.text} chars` })
-    for (const n of scan.numbers) problems.push({ route, lang, kind: `number-${n.kind}`, detail: `${n.text} (${n.cls})` })
+    for (const n of scan.numbers) {
+      if (scan.refuses && n.kind === 'placeholder') continue
+      problems.push({ route, lang, kind: `number-${n.kind}`, detail: `${n.text} (${n.cls})` })
+    }
     for (const b of scan.broken) problems.push({ route, lang, kind: 'broken-text', detail: b })
     for (const l of scan.latin) problems.push({ route, lang, kind: 'latin-on-arabic', detail: `${l.words.join(',')} in "${l.text}" <${l.tag}>` })
     if (route.startsWith('/country/')) {
       const lc = await evaluate(LCOE_CHECK).catch(() => null)
       if (lc && !lc.skipped && lc.diff > 0.6) problems.push({ route, lang, kind: 'lcoe-does-not-recompute', detail: `page shows ${lc.shown}, its own inputs give ${lc.want} (capex ${lc.capex}, opex ${lc.opex}, cf ${lc.cfPct}%, wacc ${lc.waccPct}%, life ${lc.life})` })
-      if (lc && lc.skipped) problems.push({ route, lang, kind: 'lcoe-inputs-missing', detail: 'a printed input or the printed LCOE is missing from the page' })
+      if (lc && lc.skipped && !scan.refuses) problems.push({ route, lang, kind: 'lcoe-inputs-missing', detail: 'a printed input or the printed LCOE is missing from the page' })
     }
   }
 }
