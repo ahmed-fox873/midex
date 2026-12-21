@@ -29,17 +29,18 @@ supabase functions deploy pledge --no-verify-jwt
 # 3. secrets - the service role key is set here and never written to the repo or the build
 supabase secrets set PLEDGE_PEPPER="$(openssl rand -hex 32)" \
   SUPABASE_URL="https://<ref>.supabase.co" \
-  SUPABASE_SERVICE_ROLE_KEY="<service role key>"
+  SUPABASE_SECRET_KEY="<sb_secret_... key>"
 
 # 4. the client needs only the function URL, which is public
 #    VITE_PLEDGE_ENDPOINT=https://<ref>.supabase.co/functions/v1/pledge
+#    VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) only
 ```
 
 ## The six proofs, as commands
 
 ```bash
 PROJECT=https://<ref>.supabase.co
-ANON=<anon key>
+ANON=<publishable key, sb_publishable_...>
 FN=$PROJECT/functions/v1/pledge
 
 # 1. the pledge function is not callable with the anon key -> expect 404/401, never 200
@@ -77,3 +78,20 @@ seq 1 200 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST "$
 
 Report the status-code mix and the p95 latency. Until that has run, the design is not described as
 scaled or as secure: it is a design that has passed a review.
+
+## What only Ahmed can do, in one message
+
+Two steps need his account and cannot be done from here:
+
+1. **Create the project.** supabase.com, New project, note the database password, choose the region
+   nearest Egypt (eu-central-1 or similar). The Project URL is under Settings -> Data API, or in the
+   Connect dialog; it is not on the API keys page.
+2. **Log the CLI in once and hand over the two public values.** `supabase login` opens a browser and
+   needs his session; `supabase link --project-ref <ref>` binds the repo to the project; `supabase
+   functions deploy pledge --no-verify-jwt` and `supabase secrets set ...` need that same login.
+   If he prefers not to use the CLI, the dashboard can do all three: SQL editor for the two migration
+   files, Edge Functions -> Deploy via the dashboard for the function code, and Project Settings ->
+   Edge Functions -> Secrets for the pepper, the URL and the secret key.
+
+What he sends back: the Project URL and the publishable key. The secret key goes only into the
+Supabase secrets, never to me, the repo or the build.

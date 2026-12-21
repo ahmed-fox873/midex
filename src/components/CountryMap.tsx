@@ -80,7 +80,24 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         properties: { k: r.k },
         geometry: { type: 'LineString' as const, coordinates: r.p },
       }))
-      m.addSource('roads', { type: 'geojson', data: { type: 'FeatureCollection', features: roadFeats } })
+      // the roads are the bulk of a country's geometry and only matter once the reader is close in, so
+      // they arrive in their own file the first time the map is zoomed past the country scale
+      let roadsLoaded = false
+      const loadRoads = () => {
+        if (roadsLoaded || !m.getSource('roads')) return
+        roadsLoaded = true
+        fetch(asset(`data/layers/${iso3}-roads.json`))
+          .then((r) => (r.ok ? r.json() : { roads: [] }))
+          .then((d: { roads?: { p: [number, number][]; k: string | null }[] }) => {
+            const src = m.getSource('roads') as maplibregl.GeoJSONSource | undefined
+            src?.setData({
+              type: 'FeatureCollection',
+              features: (d.roads ?? []).map((r) => ({ type: 'Feature' as const, properties: { k: r.k }, geometry: { type: 'LineString' as const, coordinates: r.p } })),
+            })
+          })
+          .catch(() => { roadsLoaded = false })
+      }
+      m.addSource('roads', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       m.addLayer({
         id: 'roads',
         type: 'line',
@@ -88,6 +105,8 @@ export function CountryMap<B extends BlockLike>({ iso3, bbox, blocks, listed, ac
         layout: { visibility: show.roads ? 'visible' : 'none' },
         paint: { 'line-color': '#8fa39b', 'line-opacity': 0.5, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 8, 1.4] },
       })
+      m.on('zoomend', () => { if ((m.getZoom() ?? 0) >= 5.5) loadRoads() })
+      if ((m.getZoom() ?? 0) >= 5.5) loadRoads()
       m.addSource('grid', { type: 'geojson', data: { type: 'FeatureCollection', features: lineFeats } })
       m.addLayer({
         id: 'grid',

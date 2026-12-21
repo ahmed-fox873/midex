@@ -196,9 +196,16 @@ def main(path, isos):
             },
             'lines': d['lines'][:2500], 'substations': d['subs'], 'roads': d['roads'][:1800], 'cities': d['cities'],
         }
+        # roads are the bulk of the file and are only useful when zoomed in, so they ship separately
+        roads_payload = {
+            'meta': payload['meta'],
+            'roads': d['roads'][:1800],
+        }
+        payload['roads'] = []
         out = os.path.join(OUT, f'{iso}.json')
         json.dump(payload, open(out, 'w'))
-        print(iso, {'lines': len(payload['lines']), 'subs': len(payload['substations']), 'roads': len(payload['roads']),
+        json.dump(roads_payload, open(os.path.join(OUT, f'{iso}-roads.json'), 'w'))
+        print(iso, {'lines': len(payload['lines']), 'subs': len(payload['substations']), 'roads': len(roads_payload['roads']),
                     'cities': len(payload['cities']), 'kb': round(os.path.getsize(out) / 1024)}, flush=True)
     print('elapsed', round(time.time() - t0), 's')
 

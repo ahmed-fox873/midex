@@ -4,7 +4,10 @@
 //
 // Deploy:  supabase functions deploy pledge --no-verify-jwt
 // Secrets: supabase secrets set PLEDGE_PEPPER=<long random> \
-//            SUPABASE_URL=<project url> SUPABASE_SERVICE_ROLE_KEY=<service role key>
+//            SUPABASE_URL=<project url> SUPABASE_SECRET_KEY=<sb_secret_... key>
+//
+// Supabase renamed its keys in December 2026. The browser holds the publishable key; this function
+// holds the secret key, which replaces the old service_role key and is never sent to a client.
 //
 // This file is not wired into the site until the project exists and Ahmed has agreed to it.
 
@@ -29,7 +32,7 @@ Deno.serve(async (req: Request) => {
 
   // fail closed: no secrets, no pledges. There is no fallback value anywhere in this file.
   const url = Deno.env.get('SUPABASE_URL')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const serviceKey = Deno.env.get('SUPABASE_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const pepper = Deno.env.get('PLEDGE_PEPPER')
   if (!url || !serviceKey || !pepper || pepper.length < 32) {
     return json({ ok: false, error: 'not_configured' }, 503)
