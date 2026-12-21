@@ -170,8 +170,8 @@ export function Methodology() {
           <div className="muted space-y-2 text-sm leading-relaxed">
             <p>
               {lang === 'ar'
-                ? 'المغرب: تُستبعد الصحراء الغربية من ترتيب المغرب. حدود المغرب في بيانات Natural Earth تمتد جنوب خط 27.67 شمالًا داخل الصحراء الغربية، فكانت المساحة المحسوبة أكبر من المنشورة بنسبة 27٪. نقصّ عند خط 27.67، ولا تُحسب الصحراء الغربية جزءًا من المغرب.'
-                : 'Morocco: Western Sahara is excluded from Morocco\'s ranking. The Natural Earth Morocco ring reaches south of 27.67N into Western Sahara, which made the implied area 27% too large. The join cuts at 27.67N, and Western Sahara is not counted as part of Morocco.'}
+                ? 'المغرب: يُقطع الترتيب عند خط ٢٧٫٦٧ شمالًا، وهو الحد الجنوبي الذي يستخدمه هذا الموقع لحدود المغرب. بدون القطع تمتد الحلقة في بيانات Natural Earth أبعد جنوبًا، فتصبح المساحة المحسوبة أكبر من المنشورة بنحو ٢٧٪. القطع مطبَّق على الدرجة والقطع والمناطق معًا.'
+                : 'Morocco: the ranking is cut at 27.67N, the southern latitude this site uses for Morocco\'s boundary. Without the cut, the Natural Earth ring reaches further south and the implied area comes out about 27% too large. The same cut is applied to the score, the parcels and the areas list.'}
             </p>
             <p>
               {lang === 'ar'

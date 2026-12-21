@@ -127,8 +127,8 @@ export function CountryPage() {
               <h2 className="text-base font-semibold">{ar ? 'مناطق الدولة' : 'Areas of the country'}</h2>
               <p className="muted mt-1 text-[11px] leading-relaxed">
                 {ar
-                  ? 'لا توجد مناطق معروضة: مصدر التقسيم الإداري الأول لا يحتوي على تقسيمات هذه الدولة، فالأرقام أعلاه على مستوى الدولة فقط.'
-                  : 'No areas are shown: the boundary source has no first-level divisions for this country in the boundary source, so the figures above are country-level only.'}
+                  ? 'لا توجد مناطق معروضة: التقسيمات الإدارية لهذه الدولة غير منشورة في مصدر الحدود الذي يستخدمه هذا الموقع، فالأرقام أعلاه على مستوى الدولة فقط.'
+                  : 'No areas are shown: the administrative divisions for this country are not published in the boundary source this site uses, so the figures above are country-level only.'}
               </p>
             </div>
           ) : null}
