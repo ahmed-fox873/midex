@@ -1,0 +1,348 @@
+{
+ "generated_at": "2026-12-22",
+ "note": "Substations mapped in OpenStreetMap, how many are kept at this country's own transmission floor, and how many were dropped for having no voltage recorded.",
+ "countries": [
+  {
+   "iso3": "ARE",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 814,
+   "kept": 814,
+   "dropped_no_voltage": 616
+  },
+  {
+   "iso3": "BDI",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 11,
+   "kept": 11,
+   "dropped_no_voltage": 4
+  },
+  {
+   "iso3": "BEN",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 30,
+   "kept": 30,
+   "dropped_no_voltage": 16
+  },
+  {
+   "iso3": "BHR",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 36,
+   "kept": 36,
+   "dropped_no_voltage": 20
+  },
+  {
+   "iso3": "COG",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 27,
+   "kept": 27,
+   "dropped_no_voltage": 6
+  },
+  {
+   "iso3": "DJI",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 11,
+   "kept": 11,
+   "dropped_no_voltage": 6
+  },
+  {
+   "iso3": "DZA",
+   "floor_kv": 60,
+   "status": "verified",
+   "source": "https://www.cigre.org/userfiles/files/Community/NC/Algeria_The_Electric_Power_System.pdf",
+   "mapped": 828,
+   "kept": 255,
+   "dropped_no_voltage": 564
+  },
+  {
+   "iso3": "EGY",
+   "floor_kv": 132,
+   "status": "verified",
+   "source": "https://eetc.gov.eg/en/controls/",
+   "mapped": 672,
+   "kept": 182,
+   "dropped_no_voltage": 350
+  },
+  {
+   "iso3": "GAB",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 25,
+   "kept": 25,
+   "dropped_no_voltage": 10
+  },
+  {
+   "iso3": "GBR",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 60015,
+   "kept": 60015,
+   "dropped_no_voltage": 34350
+  },
+  {
+   "iso3": "GHA",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 100,
+   "kept": 100,
+   "dropped_no_voltage": 45
+  },
+  {
+   "iso3": "GMB",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 3,
+   "kept": 3,
+   "dropped_no_voltage": 1
+  },
+  {
+   "iso3": "GNB",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 5,
+   "kept": 5,
+   "dropped_no_voltage": 0
+  },
+  {
+   "iso3": "GNQ",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 13,
+   "kept": 13,
+   "dropped_no_voltage": 2
+  },
+  {
+   "iso3": "JOR",
+   "floor_kv": 132,
+   "status": "verified",
+   "source": "https://www.cigre.org/userfiles/files/Community/NC/2018_National-power-system_Jordan.pdf",
+   "mapped": 87,
+   "kept": 73,
+   "dropped_no_voltage": 14
+  },
+  {
+   "iso3": "KEN",
+   "floor_kv": 132,
+   "status": "verified",
+   "source": "https://www.ketraco.co.ke/sites/default/files/downloads/Transmission_Masterplan_2026-2045.pdf",
+   "mapped": 272,
+   "kept": 55,
+   "dropped_no_voltage": 207
+  },
+  {
+   "iso3": "KWT",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 314,
+   "kept": 314,
+   "dropped_no_voltage": 237
+  },
+  {
+   "iso3": "LBN",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 34,
+   "kept": 34,
+   "dropped_no_voltage": 11
+  },
+  {
+   "iso3": "LBR",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 7,
+   "kept": 7,
+   "dropped_no_voltage": 0
+  },
+  {
+   "iso3": "LSO",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 45,
+   "kept": 45,
+   "dropped_no_voltage": 4
+  },
+  {
+   "iso3": "MAR",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 583,
+   "kept": 583,
+   "dropped_no_voltage": 335
+  },
+  {
+   "iso3": "MWI",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 40,
+   "kept": 40,
+   "dropped_no_voltage": 4
+  },
+  {
+   "iso3": "NER",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 16,
+   "kept": 16,
+   "dropped_no_voltage": 1
+  },
+  {
+   "iso3": "OMN",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 268,
+   "kept": 268,
+   "dropped_no_voltage": 133
+  },
+  {
+   "iso3": "QAT",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 144,
+   "kept": 144,
+   "dropped_no_voltage": 92
+  },
+  {
+   "iso3": "RWA",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 32,
+   "kept": 32,
+   "dropped_no_voltage": 15
+  },
+  {
+   "iso3": "SAU",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 1237,
+   "kept": 1237,
+   "dropped_no_voltage": 364
+  },
+  {
+   "iso3": "SLE",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 9,
+   "kept": 9,
+   "dropped_no_voltage": 2
+  },
+  {
+   "iso3": "SOM",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 1,
+   "kept": 1,
+   "dropped_no_voltage": 1
+  },
+  {
+   "iso3": "SWZ",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 40,
+   "kept": 40,
+   "dropped_no_voltage": 23
+  },
+  {
+   "iso3": "SYR",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 249,
+   "kept": 249,
+   "dropped_no_voltage": 165
+  },
+  {
+   "iso3": "TGO",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 21,
+   "kept": 21,
+   "dropped_no_voltage": 9
+  },
+  {
+   "iso3": "TUN",
+   "floor_kv": 90,
+   "status": "verified",
+   "source": "https://www.steg.com.tn/fr/page/transporter",
+   "mapped": 109,
+   "kept": 33,
+   "dropped_no_voltage": 67
+  },
+  {
+   "iso3": "UGA",
+   "floor_kv": 66,
+   "status": "verified",
+   "source": "https://uetcl.go.ug/wp-content/uploads/2024/04/Grid-Development-Plan-2018-2040.pdf",
+   "mapped": 100,
+   "kept": 18,
+   "dropped_no_voltage": 82
+  },
+  {
+   "iso3": "YEM",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 37,
+   "kept": 37,
+   "dropped_no_voltage": 22
+  },
+  {
+   "iso3": "ZAF",
+   "floor_kv": 220,
+   "status": "verified",
+   "source": "https://www.cigre.org/userfiles/files/Community/NC/South_Africa_The_Electric_Power_System.pdf",
+   "mapped": 4054,
+   "kept": 183,
+   "dropped_no_voltage": 1563
+  },
+  {
+   "iso3": "ZMB",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 177,
+   "kept": 177,
+   "dropped_no_voltage": 48
+  },
+  {
+   "iso3": "ZWE",
+   "floor_kv": null,
+   "status": "unverified",
+   "source": null,
+   "mapped": 66,
+   "kept": 66,
+   "dropped_no_voltage": 24
+  }
+ ]
+}
