@@ -1,0 +1,106 @@
+{
+ "generated_at": "2026-12-29T18:42:32Z",
+ "note": "each feature scored alone against plant labels, then blended 0.5/0.5 with the hand rule; no per-country weights",
+ "countries": {
+  "ESP": {
+   "positives": 2561,
+   "cells": 20502,
+   "auc_hand": 0.648,
+   "features": {
+    "crop": 0.659,
+    "bare": 0.52,
+    "shrub": 0.457,
+    "tree": 0.372,
+    "built": 0.561,
+    "water": 0.489,
+    "flat": 0.65,
+    "water_km": 0.542,
+    "protected_km": 0.502,
+    "protected_inside": 0.494
+   },
+   "best_feature": "crop",
+   "best_auc": 0.659,
+   "auc_blend_crop": 0.716
+  },
+  "GBR": {
+   "positives": 2350,
+   "cells": 10780,
+   "auc_hand": 0.689,
+   "features": {
+    "crop": 0.635,
+    "bare": 0.502,
+    "shrub": 0.5,
+    "tree": 0.564,
+    "built": 0.595,
+    "water": 0.423,
+    "flat": 0.625,
+    "water_km": 0.516,
+    "protected_km": 0.633,
+    "protected_inside": 0.502
+   },
+   "best_feature": "crop",
+   "best_auc": 0.635,
+   "auc_blend_crop": 0.683
+  },
+  "DZA": {
+   "positives": 57,
+   "cells": 93195,
+   "auc_hand": 0.869,
+   "features": {
+    "crop": 0.597,
+    "bare": 0.346,
+    "shrub": 0.505,
+    "tree": 0.51,
+    "built": 0.564,
+    "water": 0.506,
+    "flat": 0.469,
+    "water_km": 0.472,
+    "protected_km": 0.633,
+    "protected_inside": 0.5
+   },
+   "best_feature": "crop",
+   "best_auc": 0.597,
+   "auc_blend_crop": 0.894
+  },
+  "EGY": {
+   "positives": 18,
+   "cells": 40645,
+   "auc_hand": 0.827,
+   "features": {
+    "crop": 0.516,
+    "bare": 0.301,
+    "shrub": 0.577,
+    "tree": 0.571,
+    "built": 0.562,
+    "water": 0.587,
+    "flat": 0.545,
+    "water_km": 0.632,
+    "protected_km": 0.677,
+    "protected_inside": 0.492
+   },
+   "best_feature": "water",
+   "best_auc": 0.587,
+   "auc_blend_crop": 0.735
+  },
+  "MAR": {
+   "positives": 78,
+   "cells": 24424,
+   "auc_hand": 0.382,
+   "features": {
+    "crop": 0.68,
+    "bare": 0.347,
+    "shrub": 0.542,
+    "tree": 0.55,
+    "built": 0.592,
+    "water": 0.52,
+    "flat": 0.546,
+    "water_km": 0.65,
+    "protected_km": 0.612,
+    "protected_inside": 0.494
+   },
+   "best_feature": "crop",
+   "best_auc": 0.68,
+   "auc_blend_crop": 0.615
+  }
+ }
+}

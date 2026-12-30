@@ -1,0 +1,186 @@
+{
+ "generated_at": "2026-12-29T14:31:51Z",
+ "rule": "rank(hand rule) blended half and half with rank(-mean slope)",
+ "countries": [
+  {
+   "iso": "DZA",
+   "positives": 57,
+   "cells": 93195,
+   "auc_hand": 0.8689144725069347,
+   "auc_flat": 0.4689500544937469,
+   "auc_blend": 0.7246156712186745,
+   "median_grid_km": 61.5,
+   "grid_sd_km": 86.3
+  },
+  {
+   "iso": "EGY",
+   "positives": 18,
+   "cells": 40645,
+   "auc_hand": 0.8273343124304308,
+   "auc_flat": 0.5446808772491201,
+   "auc_blend": 0.7379841812915877,
+   "median_grid_km": 48.4,
+   "grid_sd_km": 95.8
+  },
+  {
+   "iso": "ESP",
+   "positives": 2561,
+   "cells": 20502,
+   "auc_hand": 0.6482297685321584,
+   "auc_flat": 0.6500843332175983,
+   "auc_blend": 0.6887841031977325,
+   "median_grid_km": 2.2,
+   "grid_sd_km": 3.2
+  },
+  {
+   "iso": "GBR",
+   "positives": 2350,
+   "cells": 10780,
+   "auc_hand": 0.6894688927588905,
+   "auc_flat": 0.6250133767446556,
+   "auc_blend": 0.7066885994800737,
+   "median_grid_km": 0.8,
+   "grid_sd_km": 15.1
+  },
+  {
+   "iso": "GHA",
+   "positives": 17,
+   "cells": 9913,
+   "auc_hand": 0.6645673831375719,
+   "auc_flat": 0.49095891388083124,
+   "auc_blend": 0.5926310095582291,
+   "median_grid_km": 19.9,
+   "grid_sd_km": 20.7
+  },
+  {
+   "iso": "JOR",
+   "positives": 21,
+   "cells": 3790,
+   "auc_hand": 0.8200672149995578,
+   "auc_flat": 0.40661916132863335,
+   "auc_blend": 0.7040708031687071,
+   "median_grid_km": 19.2,
+   "grid_sd_km": 34.4
+  },
+  {
+   "iso": "LBN",
+   "positives": 20,
+   "cells": 471,
+   "auc_hand": 0.6522172949002217,
+   "auc_flat": 0.6050443458980045,
+   "auc_blend": 0.6744456762749446,
+   "median_grid_km": 6.8,
+   "grid_sd_km": 6.4
+  },
+  {
+   "iso": "MAR",
+   "positives": 78,
+   "cells": 24424,
+   "auc_hand": 0.38193974896102556,
+   "auc_flat": 0.5462367324069451,
+   "auc_blend": 0.4692736341672512,
+   "median_grid_km": 15.9,
+   "grid_sd_km": 53.7
+  },
+  {
+   "iso": "MWI",
+   "positives": 10,
+   "cells": 5108,
+   "auc_hand": 0.4700470772852099,
+   "auc_flat": 0.5721655551196547,
+   "auc_blend": 0.5208611220086309,
+   "median_grid_km": 24.6,
+   "grid_sd_km": 22.0
+  },
+  {
+   "iso": "NER",
+   "positives": 28,
+   "cells": 48003,
+   "auc_hand": 0.3721454626665674,
+   "auc_flat": 0.489652348693516,
+   "auc_blend": 0.4003774287203156,
+   "median_grid_km": 144.8,
+   "grid_sd_km": 172.5
+  },
+  {
+   "iso": "OMN",
+   "positives": 12,
+   "cells": 13007,
+   "auc_hand": 0.8375144286263948,
+   "auc_flat": 0.5371008080030781,
+   "auc_blend": 0.7548512248300628,
+   "median_grid_km": 19.3,
+   "grid_sd_km": 23.0
+  },
+  {
+   "iso": "SLE",
+   "positives": 25,
+   "cells": 3095,
+   "auc_hand": 0.4173615635179153,
+   "auc_flat": 0.6685211726384365,
+   "auc_blend": 0.5522866449511401,
+   "median_grid_km": 29.3,
+   "grid_sd_km": 21.2
+  },
+  {
+   "iso": "SWZ",
+   "positives": 19,
+   "cells": 741,
+   "auc_hand": 0.6386499489721533,
+   "auc_flat": 0.6818413762939204,
+   "auc_blend": 0.7341084706225397,
+   "median_grid_km": 9.1,
+   "grid_sd_km": 8.6
+  },
+  {
+   "iso": "SYR",
+   "positives": 31,
+   "cells": 7744,
+   "auc_hand": 0.7453942443214849,
+   "auc_flat": 0.43293894263141824,
+   "auc_blend": 0.6279030376030413,
+   "median_grid_km": 9.5,
+   "grid_sd_km": 20.1
+  },
+  {
+   "iso": "YEM",
+   "positives": 105,
+   "cells": 18509,
+   "auc_hand": 0.8760838741060432,
+   "auc_flat": 0.6442367601246106,
+   "auc_blend": 0.8400402086502934,
+   "median_grid_km": 51.0,
+   "grid_sd_km": 46.2
+  },
+  {
+   "iso": "ZAF",
+   "positives": 87,
+   "cells": 49754,
+   "auc_hand": 0.6927572113031409,
+   "auc_flat": 0.5606816107922442,
+   "auc_blend": 0.656544193524274,
+   "median_grid_km": 15.7,
+   "grid_sd_km": 28.2
+  },
+  {
+   "iso": "ZMB",
+   "positives": 28,
+   "cells": 30889,
+   "auc_hand": 0.6363637415693408,
+   "auc_flat": 0.35993012447518136,
+   "auc_blend": 0.4949763224041439,
+   "median_grid_km": 32.0,
+   "grid_sd_km": 30.3
+  },
+  {
+   "iso": "ZWE",
+   "positives": 73,
+   "cells": 15772,
+   "auc_hand": 0.47816979879182603,
+   "auc_flat": 0.4125125324272465,
+   "auc_blend": 0.44708108971254606,
+   "median_grid_km": 36.4,
+   "grid_sd_km": 31.9
+  }
+ ]
+}

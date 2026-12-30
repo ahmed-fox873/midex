@@ -1,0 +1,279 @@
+{
+ "measured_at": "2026-12-29",
+ "countries": {
+  "ARE": {
+   "plants": 6,
+   "positive_cells": 4,
+   "cells": 3187,
+   "auc_model": 0.647,
+   "auc_hand": 0.617
+  },
+  "BDI": {
+   "plants": 4,
+   "positive_cells": 6,
+   "cells": 1199,
+   "auc_model": 0.585,
+   "auc_hand": 0.788
+  },
+  "BEN": {
+   "plants": 3,
+   "positive_cells": 4,
+   "cells": 4928,
+   "auc_model": 0.828,
+   "auc_hand": 0.873
+  },
+  "COG": {
+   "plants": 1,
+   "positive_cells": 2,
+   "cells": 14444,
+   "auc_model": 0.975,
+   "auc_hand": 0.88
+  },
+  "DJI": {
+   "plants": 2,
+   "positive_cells": 4,
+   "cells": 982,
+   "auc_model": 0.476,
+   "auc_hand": 0.639
+  },
+  "DZA": {
+   "plants": 43,
+   "positive_cells": 57,
+   "cells": 93195,
+   "auc_model": 0.817,
+   "auc_hand": 0.869
+  },
+  "EGY": {
+   "plants": 20,
+   "positive_cells": 18,
+   "cells": 40645,
+   "auc_model": 0.65,
+   "auc_hand": 0.827
+  },
+  "ESP": {
+   "plants": 1874,
+   "positive_cells": 2561,
+   "cells": 20502,
+   "auc_model": 0.634,
+   "auc_hand": 0.648
+  },
+  "GAB": {
+   "plants": 1,
+   "positive_cells": 2,
+   "cells": 10916,
+   "auc_model": 0.805,
+   "auc_hand": 0.523
+  },
+  "GBR": {
+   "plants": 2275,
+   "positive_cells": 2350,
+   "cells": 10780,
+   "auc_model": 0.465,
+   "auc_hand": 0.689
+  },
+  "GHA": {
+   "plants": 12,
+   "positive_cells": 17,
+   "cells": 9913,
+   "auc_model": 0.856,
+   "auc_hand": 0.665
+  },
+  "GNB": {
+   "plants": 1,
+   "positive_cells": 2,
+   "cells": 1574,
+   "auc_model": 0.997,
+   "auc_hand": 0.993
+  },
+  "GNQ": {
+   "plants": 1,
+   "positive_cells": 0,
+   "cells": 1015,
+   "auc_model": null,
+   "auc_hand": null
+  },
+  "JOR": {
+   "plants": 25,
+   "positive_cells": 21,
+   "cells": 3790,
+   "auc_model": 0.753,
+   "auc_hand": 0.82
+  },
+  "KEN": {
+   "plants": 3,
+   "positive_cells": 5,
+   "cells": 24060,
+   "auc_model": 0.947,
+   "auc_hand": 0.618
+  },
+  "KWT": {
+   "plants": 1,
+   "positive_cells": 2,
+   "cells": 820,
+   "auc_model": 0.531,
+   "auc_hand": 0.8
+  },
+  "LBN": {
+   "plants": 15,
+   "positive_cells": 20,
+   "cells": 471,
+   "auc_model": 0.449,
+   "auc_hand": 0.652
+  },
+  "LBR": {
+   "plants": 1,
+   "positive_cells": 1,
+   "cells": 4041,
+   "auc_model": 0.901,
+   "auc_hand": 0.573
+  },
+  "LSO": {
+   "plants": 4,
+   "positive_cells": 8,
+   "cells": 1295,
+   "auc_model": 0.802,
+   "auc_hand": 0.805
+  },
+  "MAR": {
+   "plants": 58,
+   "positive_cells": 78,
+   "cells": 24424,
+   "auc_model": 0.762,
+   "auc_hand": 0.382
+  },
+  "MWI": {
+   "plants": 7,
+   "positive_cells": 10,
+   "cells": 5108,
+   "auc_model": 0.797,
+   "auc_hand": 0.47
+  },
+  "NER": {
+   "plants": 16,
+   "positive_cells": 28,
+   "cells": 48003,
+   "auc_model": 0.825,
+   "auc_hand": 0.372
+  },
+  "OMN": {
+   "plants": 78,
+   "positive_cells": 12,
+   "cells": 13007,
+   "auc_model": 0.768,
+   "auc_hand": 0.838
+  },
+  "QAT": {
+   "plants": 76,
+   "positive_cells": 6,
+   "cells": 516,
+   "auc_model": 0.768,
+   "auc_hand": 0.796
+  },
+  "RWA": {
+   "plants": 1,
+   "positive_cells": 1,
+   "cells": 1086,
+   "auc_model": 0.524,
+   "auc_hand": 0.914
+  },
+  "SLE": {
+   "plants": 15,
+   "positive_cells": 25,
+   "cells": 3095,
+   "auc_model": 0.73,
+   "auc_hand": 0.417
+  },
+  "SOM": {
+   "plants": 14,
+   "positive_cells": 6,
+   "cells": 19439,
+   "auc_model": 0.481,
+   "auc_hand": 0.624
+  },
+  "SWZ": {
+   "plants": 14,
+   "positive_cells": 19,
+   "cells": 741,
+   "auc_model": 0.645,
+   "auc_hand": 0.639
+  },
+  "SYR": {
+   "plants": 19,
+   "positive_cells": 31,
+   "cells": 7744,
+   "auc_model": 0.68,
+   "auc_hand": 0.745
+  },
+  "TGO": {
+   "plants": 4,
+   "positive_cells": 7,
+   "cells": 2498,
+   "auc_model": 0.671,
+   "auc_hand": 0.828
+  },
+  "TUN": {
+   "plants": 2,
+   "positive_cells": 3,
+   "cells": 6632,
+   "auc_model": 0.993,
+   "auc_hand": 0.148
+  },
+  "UGA": {
+   "plants": 3,
+   "positive_cells": 5,
+   "cells": 10022,
+   "auc_model": 0.889,
+   "auc_hand": 0.648
+  },
+  "YEM": {
+   "plants": 68,
+   "positive_cells": 105,
+   "cells": 18509,
+   "auc_model": 0.756,
+   "auc_hand": 0.876
+  },
+  "ZAF": {
+   "plants": 68,
+   "positive_cells": 87,
+   "cells": 49754,
+   "auc_model": 0.738,
+   "auc_hand": 0.693
+  },
+  "ZMB": {
+   "plants": 19,
+   "positive_cells": 28,
+   "cells": 30889,
+   "auc_model": 0.828,
+   "auc_hand": 0.636
+  },
+  "ZWE": {
+   "plants": 49,
+   "positive_cells": 73,
+   "cells": 15772,
+   "auc_model": 0.678,
+   "auc_hand": 0.478
+  }
+ },
+ "label_source": "WRI Global Power Plant Database v1.3.0 (CC BY 4.0), commissioned up to 2020, plus OSM power=plant (ODbL), deduplicated at 5 km",
+ "cell_km": 5,
+ "evaluation": "leave-one-country-out: each country is scored by a model that never saw it",
+ "pooled_model": {
+  "auc": 0.84,
+  "positive_cells": 5608,
+  "cells": 504996
+ },
+ "pooled_hand": {
+  "auc": 0.388,
+  "positive_cells": 5608,
+  "cells": 504996
+ },
+ "plants_total": 4803,
+ "wri": {
+  "plants_total": 16009,
+  "countries": 103,
+  "plants_in_modelled": 2714,
+  "modelled_countries": 36,
+  "source": "WRI Global Power Plant Database v1.3.0, solar and wind with coordinates (CC BY 4.0)",
+  "measured_at": "2026-12-29"
+ }
+}

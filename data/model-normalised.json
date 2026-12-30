@@ -1,0 +1,262 @@
+{
+ "generated_at": "2026-12-29T14:04:58Z",
+ "note": "features z-scored inside each country before training; hand rule untouched",
+ "budget": {
+  "negatives": 4000,
+  "epochs": 1500
+ },
+ "countries": {
+  "ARE": {
+   "plants": 6,
+   "cells": 3187,
+   "positive_cells": 4,
+   "auc_normalised": 0.6501727929626139,
+   "auc_hand": 0.6169494187873076
+  },
+  "BDI": {
+   "plants": 4,
+   "cells": 1199,
+   "positive_cells": 6,
+   "auc_normalised": 0.6314613020396759,
+   "auc_hand": 0.7882089969265158
+  },
+  "BEN": {
+   "plants": 3,
+   "cells": 4928,
+   "positive_cells": 4,
+   "auc_normalised": 0.6535337124289196,
+   "auc_hand": 0.8727406580016247
+  },
+  "COG": {
+   "plants": 1,
+   "cells": 14444,
+   "positive_cells": 2,
+   "auc_normalised": 0.9972303005123944,
+   "auc_hand": 0.8798989059687023
+  },
+  "DJI": {
+   "plants": 2,
+   "cells": 982,
+   "positive_cells": 4,
+   "auc_normalised": 0.5746421267893661,
+   "auc_hand": 0.6391871165644172
+  },
+  "DZA": {
+   "plants": 43,
+   "cells": 93195,
+   "positive_cells": 57,
+   "auc_normalised": 0.7863072829489386,
+   "auc_hand": 0.8689144725069347
+  },
+  "EGY": {
+   "plants": 20,
+   "cells": 40645,
+   "positive_cells": 18,
+   "auc_normalised": 0.7441384082287915,
+   "auc_hand": 0.8273343124304308
+  },
+  "ESP": {
+   "plants": 1874,
+   "cells": 20502,
+   "positive_cells": 2561,
+   "auc_normalised": 0.600865007196024,
+   "auc_hand": 0.6482297685321584
+  },
+  "GAB": {
+   "plants": 1,
+   "cells": 10916,
+   "positive_cells": 2,
+   "auc_normalised": 0.7119754443833608,
+   "auc_hand": 0.5233415796225032
+  },
+  "GBR": {
+   "plants": 2275,
+   "cells": 10780,
+   "positive_cells": 2350,
+   "auc_normalised": 0.6728613109209762,
+   "auc_hand": 0.6894688927588905
+  },
+  "GHA": {
+   "plants": 12,
+   "cells": 9913,
+   "positive_cells": 17,
+   "auc_normalised": 0.801642969232964,
+   "auc_hand": 0.6645673831375719
+  },
+  "GNB": {
+   "plants": 1,
+   "cells": 1574,
+   "positive_cells": 2,
+   "auc_normalised": 0.9993638676844784,
+   "auc_hand": 0.9933206106870229
+  },
+  "GNQ": {
+   "plants": 1,
+   "cells": 1015,
+   "positive_cells": 0,
+   "auc_normalised": null,
+   "auc_hand": null
+  },
+  "JOR": {
+   "plants": 25,
+   "cells": 3790,
+   "positive_cells": 21,
+   "auc_normalised": 0.7386953720198612,
+   "auc_hand": 0.8200672149995578
+  },
+  "KEN": {
+   "plants": 3,
+   "cells": 24060,
+   "positive_cells": 5,
+   "auc_normalised": 0.9065890667220952,
+   "auc_hand": 0.6177759301600498
+  },
+  "KWT": {
+   "plants": 1,
+   "cells": 820,
+   "positive_cells": 2,
+   "auc_normalised": 0.7084352078239609,
+   "auc_hand": 0.7995110024449877
+  },
+  "LBN": {
+   "plants": 15,
+   "cells": 471,
+   "positive_cells": 20,
+   "auc_normalised": 0.6164079822616408,
+   "auc_hand": 0.6522172949002217
+  },
+  "LBR": {
+   "plants": 1,
+   "cells": 4041,
+   "positive_cells": 1,
+   "auc_normalised": 0.8361386138613861,
+   "auc_hand": 0.5727722772277227
+  },
+  "LSO": {
+   "plants": 4,
+   "cells": 1295,
+   "positive_cells": 8,
+   "auc_normalised": 0.8478049728049728,
+   "auc_hand": 0.804972804972805
+  },
+  "MAR": {
+   "plants": 58,
+   "cells": 24424,
+   "positive_cells": 78,
+   "auc_normalised": 0.8345782069186325,
+   "auc_hand": 0.38193974896102556
+  },
+  "MWI": {
+   "plants": 7,
+   "cells": 5108,
+   "positive_cells": 10,
+   "auc_normalised": 0.7343468026677128,
+   "auc_hand": 0.4700470772852099
+  },
+  "NER": {
+   "plants": 16,
+   "cells": 48003,
+   "positive_cells": 28,
+   "auc_normalised": 0.8716935904116727,
+   "auc_hand": 0.3721454626665674
+  },
+  "OMN": {
+   "plants": 78,
+   "cells": 13007,
+   "positive_cells": 12,
+   "auc_normalised": 0.6720405284083621,
+   "auc_hand": 0.8375144286263948
+  },
+  "QAT": {
+   "plants": 76,
+   "cells": 516,
+   "positive_cells": 6,
+   "auc_normalised": 0.776797385620915,
+   "auc_hand": 0.795751633986928
+  },
+  "RWA": {
+   "plants": 1,
+   "cells": 1086,
+   "positive_cells": 1,
+   "auc_normalised": 0.8516129032258064,
+   "auc_hand": 0.9142857142857143
+  },
+  "SLE": {
+   "plants": 15,
+   "cells": 3095,
+   "positive_cells": 25,
+   "auc_normalised": 0.593628664495114,
+   "auc_hand": 0.4173615635179153
+  },
+  "SOM": {
+   "plants": 14,
+   "cells": 19439,
+   "positive_cells": 6,
+   "auc_normalised": 0.5447263246367863,
+   "auc_hand": 0.6237714197499099
+  },
+  "SWZ": {
+   "plants": 14,
+   "cells": 741,
+   "positive_cells": 19,
+   "auc_normalised": 0.6101472517859746,
+   "auc_hand": 0.6386499489721533
+  },
+  "SYR": {
+   "plants": 19,
+   "cells": 7744,
+   "positive_cells": 31,
+   "auc_normalised": 0.7877860169048485,
+   "auc_hand": 0.7453942443214849
+  },
+  "TGO": {
+   "plants": 4,
+   "cells": 2498,
+   "positive_cells": 7,
+   "auc_normalised": 0.7062568102311177,
+   "auc_hand": 0.828353501175661
+  },
+  "TUN": {
+   "plants": 2,
+   "cells": 6632,
+   "positive_cells": 3,
+   "auc_normalised": 0.7758334590435964,
+   "auc_hand": 0.14841353648111832
+  },
+  "UGA": {
+   "plants": 3,
+   "cells": 10022,
+   "positive_cells": 5,
+   "auc_normalised": 0.8849955076370171,
+   "auc_hand": 0.6476390136767495
+  },
+  "YEM": {
+   "plants": 68,
+   "cells": 18509,
+   "positive_cells": 105,
+   "auc_normalised": 0.6533056995891162,
+   "auc_hand": 0.8760838741060432
+  },
+  "ZAF": {
+   "plants": 68,
+   "cells": 49754,
+   "positive_cells": 87,
+   "auc_normalised": 0.7877218597699761,
+   "auc_hand": 0.6927572113031409
+  },
+  "ZMB": {
+   "plants": 19,
+   "cells": 30889,
+   "positive_cells": 28,
+   "auc_normalised": 0.8745249436413041,
+   "auc_hand": 0.6363637415693408
+  },
+  "ZWE": {
+   "plants": 49,
+   "cells": 15772,
+   "positive_cells": 73,
+   "auc_normalised": 0.6768374567091351,
+   "auc_hand": 0.47816979879182603
+  }
+ }
+}

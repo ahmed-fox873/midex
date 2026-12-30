@@ -1,0 +1,59 @@
+{
+ "meta": {
+  "country": "EGY",
+  "note": "large structures on the Nile and its branches; a reach within 3 km is marked as an existing structure",
+  "radius_km": 3,
+  "checked": "2026-12-21"
+ },
+ "structures": [
+  {
+   "name_en": "Aswan High Dam",
+   "name_ar": "السد العالي",
+   "lat": 23.9708,
+   "lon": 32.8778,
+   "source": "Wikipedia: Aswan High Dam"
+  },
+  {
+   "name_en": "Aswan Low Dam",
+   "name_ar": "السد العالي القديم",
+   "lat": 24.0344,
+   "lon": 32.8653,
+   "source": "Wikipedia: Aswan Low Dam"
+  },
+  {
+   "name_en": "Esna Barrage",
+   "name_ar": "قناطر إسنا",
+   "lat": 25.2933,
+   "lon": 32.5544,
+   "source": "Wikipedia: Esna Barrage"
+  },
+  {
+   "name_en": "Naga Hammadi Barrage",
+   "name_ar": "قناطر نجع حمادي",
+   "lat": 26.1417,
+   "lon": 32.2606,
+   "source": "Wikipedia: Naga Hammadi Barrage"
+  },
+  {
+   "name_en": "Assiut Barrage",
+   "name_ar": "قناطر أسيوط",
+   "lat": 27.2028,
+   "lon": 31.1853,
+   "source": "Wikipedia: Assiut Barrage"
+  },
+  {
+   "name_en": "Delta Barrage",
+   "name_ar": "قناطر الدلتا",
+   "lat": 30.19,
+   "lon": 31.126,
+   "source": "Wikipedia: Delta Barrage"
+  },
+  {
+   "name_en": "Zefta Barrage",
+   "name_ar": "قناطر زفتى",
+   "lat": 30.715,
+   "lon": 31.245,
+   "source": "Wikipedia: Zefta Barrage"
+  }
+ ]
+}
